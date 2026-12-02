@@ -1,0 +1,41 @@
+name: MOVA native validation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mova-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate Swift domain logic
+        run: |
+          xcrun swiftc -parse-as-library -swift-version 5 \
+            MOVA.swiftpm/Sources/AppModule/Core/*.swift \
+            Validation/CoreChecks.swift -o "$RUNNER_TEMP/mova-checks"
+          "$RUNNER_TEMP/mova-checks"
+      - name: Build native iOS app
+        run: |
+          set -o pipefail
+          xcodebuild -project NativeValidation/MOVA.xcodeproj -scheme MOVA \
+            -sdk iphonesimulator -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/MOVA-build" \
+            CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/mova-build.log"
+      - name: Archive Swift Playgrounds app
+        run: ditto -c -k --sequesterRsrc --keepParent MOVA.swiftpm "$RUNNER_TEMP/MOVA-SwiftUI.zip"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MOVA-SwiftUI-${{ github.run_number }}
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/MOVA-SwiftUI.zip
+            ${{ runner.temp }}/mova-build.log

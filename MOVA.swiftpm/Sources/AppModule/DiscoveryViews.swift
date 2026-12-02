@@ -1,0 +1,123 @@
+import SwiftUI
+
+struct MoviesHome: View {
+    @EnvironmentObject private var store: MOVAStore
+    @EnvironmentObject private var router: Router
+    var body: some View {
+        Page {
+            HStack {
+                Button { router.sheet = .city } label: { Label(store.snapshot.preferences.city, systemImage: "mappin.circle").font(.subheadline.bold()) }
+                Spacer()
+                Button { router.sheet = .profile } label: { Image(systemName: store.snapshot.nickname.isEmpty ? "person.circle" : "person.crop.circle.fill").font(.title2) }.accessibilityLabel("影迷档案")
+            }
+            if !store.snapshot.nickname.isEmpty {
+                NavigationLink(value: Route.movie("resident")) {
+                    ZStack(alignment: .bottomLeading) {
+                        Artwork(name: "still2").frame(height: 180).clipped()
+                        LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("为你推荐").font(.caption).padding(6).background(Palette.accent.opacity(0.7), in: Capsule())
+                            Text("生化危机：爆发夜").font(.title2.bold())
+                            Text("因为你关注了科幻与惊悚").font(.caption)
+                        }.padding(18).foregroundStyle(.white)
+                    }.frame(height: 180).clipShape(RoundedRectangle(cornerRadius: 22))
+                }.buttonStyle(.plain)
+            }
+            section("热映中", filter: "热映")
+            MovieGrid(movies: Catalog.movies.filter { !$0.comingSoon })
+            section("即将上映", filter: "待映")
+            MovieGrid(movies: Catalog.movies.filter(\.comingSoon), compact: true)
+            NavigationLink(value: Route.community) { Label { VStack(alignment: .leading, spacing: 5) { Text("散场以后，聊聊电影").font(.headline); Text("看看影迷们的银幕故事").font(.caption).foregroundStyle(Palette.muted) } } icon: { Image(systemName: "bubble.left.and.bubble.right").font(.title2).padding(.trailing, 8) }.frame(maxWidth: .infinity, alignment: .leading).surface() }.buttonStyle(.plain)
+            if store.snapshot.nickname.isEmpty { PrimaryButton(title: "登录获取专属推荐") { router.sheet = .profile } }
+            if store.snapshot.draft != nil { Button("继续上次选座") { router.push(.seats) }.frame(maxWidth: .infinity) }
+            InfoNotice(text: "影片、评分和排片为原型示例，非实时上映信息。")
+        }
+    }
+    private func section(_ title: String, filter: String) -> some View {
+        HStack { Heading(title: title); Spacer(); NavigationLink(value: Route.movies(filter)) { Text("全部").font(.subheadline).foregroundStyle(Palette.muted) } }
+    }
+}
+struct MovieListView: View {
+    let initialFilter: String
+    @State private var filter = "热映"
+    private var movies: [Movie] {
+        if filter == "排行" { return Catalog.movies.sorted { $0.score > $1.score } }
+        return Catalog.movies.filter { filter == "待映" ? $0.comingSoon : !$0.comingSoon }
+    }
+    var body: some View { Page { Picker("影片分类", selection: $filter) { ForEach(["热映", "待映", "排行"], id: \.self) { Text($0) } }.pickerStyle(.segmented); MovieGrid(movies: movies) }.navigationTitle("发现电影").onAppear { filter = initialFilter } }
+}
+struct MovieDetail: View {
+    let movieID: String
+    @EnvironmentObject private var store: MOVAStore
+    @EnvironmentObject private var router: Router
+    @State private var expanded = false
+    private var movie: Movie { Catalog.movie(movieID) }
+    var body: some View {
+        Page {
+            hero
+            Picker("页面", selection: Binding(get: { 0 }, set: { if $0 == 1 { openSessions() } })) { Text("详情").tag(0); Text("场次").tag(1) }.pickerStyle(.segmented)
+            if movieID == "resident" {
+                Button { router.sheet = .trailer } label: {
+                    ZStack { Artwork(name: "trailer").frame(height: 180).clipped(); Image(systemName: "play.circle").font(.system(size: 56, weight: .ultraLight)).foregroundStyle(.white) }
+                }.buttonStyle(.plain).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel("查看预告片")
+            }
+            HStack {
+                VStack(alignment: .leading) { Text(String(format: "%.1f", movie.score)).font(.largeTitle.bold()); Text("MOVA 评分").font(.caption2).foregroundStyle(Palette.muted) }
+                Spacer(); Divider().frame(height: 40); Spacer()
+                VStack(alignment: .leading) { Text("6.9").font(.largeTitle.bold()).foregroundStyle(Palette.muted); Text("观众评分").font(.caption2).foregroundStyle(Palette.muted) }
+                Spacer(); Text("示例评分").font(.caption2).foregroundStyle(Palette.muted)
+            }.surface()
+            HStack {
+                Button { store.toggleWish(movieID) } label: { Label(store.snapshot.wishes.contains(movieID) ? "已想看" : "想看", systemImage: store.snapshot.wishes.contains(movieID) ? "heart.fill" : "heart") }
+                Spacer()
+                Button { store.toggleSeen(movieID) } label: { Label(store.snapshot.seen.contains(movieID) ? "已看过" : "看过", systemImage: "eye") }
+                Spacer()
+                Button { router.push(.review(movieID)) } label: { Label("写影评", systemImage: "bubble.left") }
+            }.font(.footnote)
+            Heading(title: "简介")
+            Text(movie.synopsis + (expanded ? "\n\n故事中每一份看似平常的线索，都可能通往未知的转折。更多剧情，等待在大银幕上揭晓。" : "")).font(.subheadline).foregroundStyle(Palette.muted).lineSpacing(5)
+            Button(expanded ? "收起" : "…展开") { withAnimation { expanded.toggle() } }.font(.footnote).frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("为什么推荐给你？").font(.subheadline.bold()).foregroundStyle(Palette.accent)
+                Label("你关注的类型：\(movie.genre)", systemImage: "checkmark.circle.fill")
+                Label("收藏想看，不错过下一场好故事", systemImage: "checkmark.circle.fill")
+            }.font(.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading).surface()
+            if movieID == "resident" {
+                Heading(title: "剧照")
+                HStack { still("still1"); still("still2") }
+            }
+            HStack { Heading(title: "评论"); Spacer(); NavigationLink("全部", value: Route.community).font(.subheadline) }
+            if let review = store.snapshot.reviews.first(where: { $0.movieID == movieID }) { ReviewCard(review: review) } else if movieID == "resident" { ReviewCard(review: Catalog.sampleReview) } else { Text("暂时没有影评，分享你的第一份感受吧。").font(.subheadline).foregroundStyle(Palette.muted) }
+            Heading(title: "猜你喜欢")
+            MovieGrid(movies: Catalog.movies.filter { $0.id != movieID }.prefix(3).map { $0 }, compact: true)
+        }
+        .navigationTitle(movie.title).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: "\(movie.title) · \(movie.genre) · 来 MOVA 发现好电影") { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("分享电影") } }
+        .bottomAction { PrimaryButton(title: movie.comingSoon ? "预约抢票" : "查找场次", action: openSessions) }
+    }
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            Artwork(name: movieID == "resident" ? "detail" : movie.poster).frame(height: 330).clipped()
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 8) { Text(movie.genre).font(.caption); Text(movie.title).font(.title.bold()); Text(movie.englishTitle).font(.caption); Text("\(movie.duration)分钟 · 原型示例信息").font(.caption) }.foregroundStyle(.white).padding(20)
+        }.frame(height: 330).clipShape(RoundedRectangle(cornerRadius: 22))
+    }
+    private func still(_ name: String) -> some View {
+        Button { router.sheet = .image(name) } label: { Artwork(name: name).frame(height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 15)) }.buttonStyle(.plain).accessibilityLabel("放大剧照")
+    }
+    private func openSessions() { if movie.comingSoon { router.sheet = .reservation(movieID) } else { router.push(.sessions(movieID, nil)) } }
+}
+struct SearchView: View {
+    @State private var query = ""
+    private var movies: [Movie] { Catalog.movies.filter { query.isEmpty || ($0.title + $0.englishTitle + $0.genre).localizedCaseInsensitiveContains(query) } }
+    private var cinemas: [Cinema] { Catalog.cinemas.filter { query.isEmpty || ($0.name + $0.address).localizedCaseInsensitiveContains(query) } }
+    var body: some View {
+        Page {
+            if query.isEmpty { Text("试试搜索：生化危机、沙丘、IMAX").font(.footnote).foregroundStyle(Palette.muted) }
+            Heading(title: "电影 · \(movies.count)"); MovieGrid(movies: movies)
+            Heading(title: "影院 · \(cinemas.count)")
+            ForEach(cinemas) { cinema in NavigationLink(value: Route.cinema(cinema.id)) { CinemaCard(cinema: cinema) }.buttonStyle(.plain) }
+            if movies.isEmpty && cinemas.isEmpty { EmptyMessage(title: "没有找到相关结果", detail: "试试影片名、类型或影院名。") }
+        }.navigationTitle("搜索").searchable(text: $query, prompt: "搜索电影、影院").textInputAutocapitalization(.never)
+    }
+}
