@@ -1,0 +1,67 @@
+# MOVA · 原生 SwiftUI
+
+从 MOVA React 电影购票原型迁移的独立 iPhone / iPad 应用工程。保留浅灰底、橙红主色、圆角卡片与「电影／影院／我的」三栏信息架构，使用 SwiftUI 原生页面、导航、弹窗和键盘。
+
+版本：0.1.0 (1) · 最低 iOS / iPadOS 17。
+
+## 在 iPad 上打开
+
+1. 下载仓库根目录的 **MOVA-SwiftUI.zip**，保存到「文件」。
+2. 点按 ZIP 解压，得到 **MOVA.swiftpm**。
+3. 用 Swift Playgrounds 打开这个 `.swiftpm` 工程，点顶部运行。
+4. 若文件 App 没有直接关联，可在 Swift Playgrounds 的「打开／浏览」中选择它；不要只打开 `Package.swift` 文本。
+
+无需模型 API、付款账户或外部服务器。不能把 `.swiftpm` 当作已签名的 IPA 安装；App Store 签名与上架是后续工作。
+
+## 已迁移的流程
+
+- 启动页 → 电影推荐 → 热映／待映／评分排行 → 搜索 → 影片详情、简介展开、剧照、想看、看过、影评。
+- 影院列表、按距离／价格排序、区域筛选 → 影院详情 → 排片。
+- 按日期、制式、时间／价格／距离筛选 → 按时间／影院切换 → 全景／放大选座、连座推荐、更换场次。
+- 选座 → 结算 → 优惠券 → 模拟支付 → 支付成功 → 电子票 → 订单与继续支付／取消。
+- 我的想看、已看、预约抢票偏好、上映提醒开关、优惠券、通知偏好、支付方式、昵称与设置。
+- iPad 宽屏侧栏，窄屏原生 TabView；使用同一导航路径与状态应对尺寸变化。
+
+## 状态与数据
+
+- 订单、选座草稿、收藏、预约、影评、昵称、偏好用 Codable JSON 原子写入 Application Support/MOVA。
+- 支付金额使用整数“分”计算；未满门槛或已核销的优惠券不能重复使用。
+- 待支付订单锁座10分钟，前台定时检查，恢复前台与重新启动时再次检查。取消／超时释放座位；已支付订单保留座位。
+- 多个待支付订单使用同一优惠券时，只有先支付的订单能核销；后一个订单须手动移除已用券并确认新金额，不会静默加价。
+- 浏览器 localStorage 不会自动导入原生设备；原生版从独立数据开始。
+- 读取失败时保留原文件并阻止覆盖，可在设置中重试；清空数据需要二次确认。
+
+## Mac / Xcode
+
+打开 `NativeValidation/MOVA.xcodeproj`，选择 **MOVA** scheme 与 iPhone 或 iPad 模拟器运行。Xcode 工程直接引用 `.swiftpm` 内同一份 Swift 源码和图片，无重复实现。
+
+```sh
+xcodebuild -project NativeValidation/MOVA.xcodeproj -scheme MOVA \
+  -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+```
+
+核心规则检查：
+
+```sh
+swiftc -parse-as-library -swift-version 5 \
+  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift \
+  -o /tmp/mova-checks
+/tmp/mova-checks
+```
+
+GitHub Actions 自动运行核心规则检查和 iOS 模拟器构建，并提供工程 ZIP 与构建日志。
+
+## 工程目录
+
+- `MOVA.swiftpm/`：可在 Swift Playgrounds 打开的原生 App。
+- `Sources/AppModule/Core/`（位于 `.swiftpm` 内）：纯 Foundation 模型、计价、锁座、订单状态、序列化。
+- `NativeValidation/`：签名无关的 Xcode 构建入口。
+- `Validation/CoreChecks.swift`：金额、冲突、过期、重复支付、序列化等回归检查。
+- `scripts/generate_project.py`：从共享源文件生成 Xcode 工程；新增 Swift 文件后运行。
+- `docs/MIGRATION.md`：React 对照、限制与设备验收步骤。
+
+## 演示边界
+
+影片、评分、影院、地址、距离与排片沿用原型样例，不是实时上映信息。支付、预约、条码与社区均为本地演示；不会真实扣款、出票、自动抢票、公开发布影评或发送系统推送。原型没有提供预告视频文件，当前仅显示封面与说明。
+
+设计：颜夕和。原型图片来自用户提供的 MOVA 设计资料；本仓库不额外授予第三方电影海报的版权许可。
