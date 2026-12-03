@@ -30,7 +30,7 @@ struct ChineseText: UIViewRepresentable {
 final class ChineseLabel: UILabel {
     private var source = ""
     var idealWidth: CGFloat { max(1, (source as NSString).size(withAttributes: [.font: font as Any]).width) }
-    private var signature = ""
+    private var configured = false
     private var cachedWidth: CGFloat = -1
     private var cachedSize = CGSize.zero
     private var lineSpacing: CGFloat { font.pointSize * 0.22 }
@@ -43,9 +43,9 @@ final class ChineseLabel: UILabel {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     func configure(text: String, font: UIFont, color: UIColor, alignment: NSTextAlignment) {
-        let key = text + "|\(font.pointSize)|\(font.fontDescriptor.description)|\(alignment.rawValue)|\(color)"
-        guard key != signature else { return }
-        signature = key; source = text; self.font = font; textColor = color; textAlignment = alignment
+        // Compare font/color values, not debug descriptions containing object addresses.
+        guard !configured || source != text || !font.isEqual(self.font) || !color.isEqual(textColor) || textAlignment != alignment else { return }
+        configured = true; source = text; self.font = font; textColor = color; textAlignment = alignment
         accessibilityLabel = text; cachedWidth = -1; invalidateIntrinsicContentSize()
     }
     func measuredSize(width: CGFloat) -> CGSize {
