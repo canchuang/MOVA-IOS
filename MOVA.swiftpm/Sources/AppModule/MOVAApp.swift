@@ -99,7 +99,7 @@ struct MOVARoot: View {
         switch route {
         case .movie(let id): MovieDetail(movieID: id)
         case .movies(let filter): MovieListView(initialFilter: filter)
-        case .sessions(let id, let cinema): SessionsView(movieID: id, cinemaID: cinema)
+        case .sessions(let id, let cinema): MovieDetail(movieID: id, cinemaID: cinema, initialSection: .cinemas)
         case .cinema(let id): CinemaDetail(cinemaID: id)
         case .search: SearchView()
         case .seats: SeatsView()

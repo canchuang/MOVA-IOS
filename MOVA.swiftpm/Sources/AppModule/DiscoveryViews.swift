@@ -45,16 +45,83 @@ struct MovieListView: View {
     }
     var body: some View { Page { Picker("影片分类", selection: $filter) { ForEach(["热映", "待映", "排行"], id: \.self) { Text($0) } }.pickerStyle(.segmented); MovieGrid(movies: movies) }.navigationTitle("发现电影").onAppear { filter = initialFilter } }
 }
+enum MovieSection: String, CaseIterable, Identifiable {
+    case details, cinemas
+    var id: String { rawValue }
+    var title: String { self == .details ? "详情" : "影院" }
+}
+
+struct MovieSectionBar: View {
+    @Binding var selection: MovieSection
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(MovieSection.allCases) { item in
+                Button { selection = item } label: {
+                    VStack(spacing: 0) {
+                        Text(item.title).font(.headline).fontWeight(selection == item ? .bold : .regular)
+                            .foregroundStyle(selection == item ? Color.primary : Palette.muted)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .padding(.horizontal, 12).padding(.vertical, 16)
+                            .frame(maxWidth: .infinity)
+                        Rectangle().fill(selection == item ? Palette.accent : .clear).frame(height: 3)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityIdentifier("movie-section-" + item.rawValue)
+                    .accessibilityAddTraits(selection == item ? [.isSelected] : [])
+            }
+        }.frame(maxWidth: 960)
+            .background(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 1) }
+            .frame(maxWidth: .infinity).background(Palette.background)
+            .accessibilityIdentifier("movie-section-tabs")
+    }
+}
+
 struct MovieDetail: View {
     let movieID: String
+    let cinemaID: String?
+    @State private var section: MovieSection
     @EnvironmentObject private var store: MOVAStore
     @EnvironmentObject private var router: Router
     @State private var expanded = false
     private var movie: Movie { Catalog.movie(movieID) }
+    init(movieID: String, cinemaID: String? = nil, initialSection: MovieSection = .details) {
+        self.movieID = movieID; self.cinemaID = cinemaID
+        _section = State(initialValue: initialSection)
+    }
     var body: some View {
+        VStack(spacing: 0) {
+            // This bar sits below the navigation title, outside both scroll views.
+            MovieSectionBar(selection: $section)
+            ZStack {
+                // Keep both branches mounted so each retains scroll and filter state.
+                detailsPage
+                    .opacity(section == .details ? 1 : 0)
+                    .allowsHitTesting(section == .details)
+                    .accessibilityHidden(section != .details)
+                    .zIndex(section == .details ? 1 : 0)
+                cinemasPage
+                    .opacity(section == .cinemas ? 1 : 0)
+                    .allowsHitTesting(section == .cinemas)
+                    .accessibilityHidden(section != .cinemas)
+                    .zIndex(section == .cinemas ? 1 : 0)
+            }
+        }.background(Palette.background)
+            .navigationTitle(movie.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: "\(movie.title) · \(movie.genre) · 来 MOVA 发现好电影") { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("分享电影") } }
+    }
+    @ViewBuilder private var cinemasPage: some View {
+        if movie.comingSoon {
+            Page {
+                EmptyMessage(title: "影片尚未开售", detail: "先保存影院与观影偏好，期待上映的那一天。")
+                PrimaryButton(title: "预约抢票") { router.sheet = .reservation(movieID) }
+            }
+        } else {
+            SessionsView(movieID: movieID, cinemaID: cinemaID)
+        }
+    }
+    private var detailsPage: some View {
         Page {
             hero
-            Picker("页面", selection: Binding(get: { 0 }, set: { if $0 == 1 { openSessions() } })) { Text("详情").tag(0); Text("场次").tag(1) }.pickerStyle(.segmented)
             if movieID == "resident" {
                 Button { router.sheet = .trailer } label: {
                     ZStack { Artwork(name: "trailer").frame(height: 180).clipped(); Image(systemName: "play.circle").font(.system(size: 56, weight: .ultraLight)).foregroundStyle(.white) }
@@ -88,8 +155,6 @@ struct MovieDetail: View {
             Heading(title: "猜你喜欢")
             MovieGrid(movies: Catalog.movies.filter { $0.id != movieID }.prefix(3).map { $0 }, compact: true)
         }
-        .navigationTitle(movie.title).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: "\(movie.title) · \(movie.genre) · 来 MOVA 发现好电影") { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("分享电影") } }
         .bottomAction { PrimaryButton(title: movie.comingSoon ? "预约抢票" : "查找场次", action: openSessions) }
     }
     private var hero: some View {
@@ -108,7 +173,7 @@ struct MovieDetail: View {
     private func still(_ name: String) -> some View {
         Button { router.sheet = .image(name) } label: { Artwork(name: name).frame(height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 15)) }.buttonStyle(.plain).accessibilityLabel("放大剧照")
     }
-    private func openSessions() { if movie.comingSoon { router.sheet = .reservation(movieID) } else { router.push(.sessions(movieID, nil)) } }
+    private func openSessions() { if movie.comingSoon { router.sheet = .reservation(movieID) } else { section = .cinemas } }
 }
 struct SearchView: View {
     @State private var query = ""

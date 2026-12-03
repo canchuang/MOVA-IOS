@@ -112,7 +112,7 @@ struct SessionsView: View {
                 }
             } else { ForEach(screenings) { screening in row(screening).surface() } }
             InfoNotice(text: "示例排片用于体验流程，不代表影院真实售票情况。")
-        }.navigationTitle(Catalog.movie(movieID).title).navigationBarTitleDisplayMode(.inline)
+        }
     }
     private func row(_ session: Screening) -> some View {
         Button {
