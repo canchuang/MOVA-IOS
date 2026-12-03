@@ -8,7 +8,7 @@ struct PaymentMethodRow: View {
         Button(action: action) {
             HStack(spacing: 16) {
                 ZStack { RoundedRectangle(cornerRadius: 9).fill(method == .wechat ? Color.green : method == .alipay ? .blue : Palette.line).frame(width: 34, height: 34); if method == .alipay { Text("支").font(.title3.bold()).foregroundStyle(.white) } else { Image(systemName: method.symbol).foregroundStyle(method == .card ? Color.primary : .white) } }
-                VStack(alignment: .leading, spacing: 4) { Text(method.rawValue).font(.headline); if method == .wechat { Text("推荐").font(.caption2).foregroundStyle(Palette.muted) } }
+                VStack(alignment: .leading, spacing: 4) { ChineseText(method.rawValue, style: .headline, weight: .semibold); if method == .wechat { Text("推荐").font(.caption2).foregroundStyle(Palette.muted) } }
                 Spacer(); Image(systemName: selected ? "largecircle.fill.circle" : "circle").foregroundStyle(selected ? Palette.accent : Palette.muted)
             }.surface().overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(selected ? Palette.accent : .clear))
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -24,11 +24,11 @@ struct PaymentView: View {
     var body: some View {
         Group {
             if let order, order.status == .pending {
-                Page {
+                Page(maxWidth: 640) {
                     VStack(spacing: 14) {
                         Text("合计").font(.subheadline).foregroundStyle(Palette.muted)
                         Text(Money.text(order.bill.totalCents)).font(.system(size: 46, weight: .bold)).accessibilityIdentifier("paymentTotal")
-                        Text(order.movie.title + " · " + order.seats.joined(separator: ", ")).font(.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(13).background(Palette.line.opacity(0.6), in: Capsule())
+                        ChineseText(order.movie.title + " · " + order.seats.joined(separator: ", "), style: .caption1, color: .secondaryLabel, alignment: .center).frame(maxWidth: .infinity).padding(13).background(Palette.line.opacity(0.6), in: Capsule())
                     }.padding(.vertical, 15)
                     Heading(title: "支付方式")
                     ForEach(PaymentMethod.allCases) { item in PaymentMethodRow(method: item, selected: method == item) { method = item } }
@@ -46,9 +46,9 @@ struct PaymentView: View {
                 }
                 .bottomAction { PrimaryButton(title: busy ? "正在确认…" : "支付 \(Money.text(order.bill.totalCents))", disabled: busy || (order.couponID.map { store.snapshot.usedCoupons.contains($0) } ?? false)) { busy = true } }
             } else if let order, order.status == .paid {
-                Page { EmptyMessage(title: "订单已支付", detail: "电子票已为你准备好。"); PrimaryButton(title: "查看电子票") { router.push(.ticket(orderID)) } }
+                Page(maxWidth: 640) { EmptyMessage(title: "订单已支付", detail: "电子票已为你准备好。"); PrimaryButton(title: "查看电子票") { router.push(.ticket(orderID)) } }
             } else {
-                Page { EmptyMessage(title: "订单已关闭", detail: "支付超时或订单取消，座位已释放。"); PrimaryButton(title: "重新选择电影") { router.home() } }
+                Page(maxWidth: 640) { EmptyMessage(title: "订单已关闭", detail: "支付超时或订单取消，座位已释放。"); PrimaryButton(title: "重新选择电影") { router.home() } }
             }
         }
         .navigationTitle("支付").navigationBarTitleDisplayMode(.inline).background(Palette.background)
@@ -66,20 +66,20 @@ struct TicketPaper: View {
     let order: TicketOrder
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
-            Text(order.movie.title).font(.title3.bold()).frame(maxWidth: .infinity, alignment: .center)
+            ChineseText(order.movie.title, style: .title3, weight: .bold, alignment: .center)
             field("影院", order.screening.cinema.name)
-            HStack(alignment: .top) { field("日期", DayKey.label(order.day)); Spacer(); field("时间", order.screening.time) }
+            AdaptiveRow(threshold: 540) { field("日期", DayKey.label(order.day)); field("时间", order.screening.time) }
             VStack(alignment: .leading, spacing: 5) { Text(order.screening.hall + " · 座位").font(.caption).foregroundStyle(Palette.muted); Text(order.seats.joined(separator: " · ")).font(.headline).foregroundStyle(Palette.accent) }
             Rectangle().fill(Palette.line).frame(height: 1).padding(.horizontal, -26)
             VStack(spacing: 9) {
                 Text("电子票 · 交互演示").font(.caption2).foregroundStyle(Palette.muted)
                 Barcode(seed: order.id.uuidString).frame(height: 52).accessibilityLabel("演示条码，不能用于真实入场")
-                Text("MOVA · " + order.shortID).font(.caption2).foregroundStyle(Palette.muted)
+                Text("MOVA · " + order.shortID).font(.caption2).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(Palette.muted)
             }.frame(maxWidth: .infinity)
         }.padding(26).background(.white, in: RoundedRectangle(cornerRadius: 26))
         .shadow(color: .black.opacity(0.18), radius: 18, y: 13).padding(.horizontal, 20)
     }
-    private func field(_ title: String, _ value: String) -> some View { VStack(alignment: .leading, spacing: 5) { Text(title).font(.caption).foregroundStyle(Palette.muted); Text(value).font(.subheadline.bold()) } }
+    private func field(_ title: String, _ value: String) -> some View { VStack(alignment: .leading, spacing: 5) { Text(title).font(.caption).foregroundStyle(Palette.muted); ChineseText(value, style: .subheadline, weight: .semibold) } }
 }
 struct Barcode: View {
     let seed: String
@@ -103,13 +103,13 @@ struct TicketView: View {
     @EnvironmentObject private var store: MOVAStore
     @EnvironmentObject private var router: Router
     var body: some View {
-        Page {
+        Page(maxWidth: 640) {
             if let order = store.snapshot.orders.first(where: { $0.id == orderID }), order.status == .paid {
                 if success {
                     VStack(spacing: 17) {
                         Image(systemName: "checkmark").font(.system(size: 37, weight: .light)).foregroundStyle(Palette.accent).frame(width: 75, height: 75).background(Palette.accent.opacity(0.08), in: Circle()).overlay(Circle().strokeBorder(Palette.accent.opacity(0.5))).shadow(color: Palette.accent.opacity(0.3), radius: 25)
                         Text("支付成功").font(.title.bold()).accessibilityIdentifier("paymentSuccess")
-                        Text("祝你观影愉快——电子票已就绪").font(.subheadline).foregroundStyle(Palette.muted)
+                        ChineseText("祝你观影愉快——电子票已就绪", style: .subheadline, color: .secondaryLabel, alignment: .center)
                     }.frame(maxWidth: .infinity).padding(.vertical, 14)
                 }
                 TicketPaper(order: order).padding(.bottom, 20)
@@ -128,17 +128,17 @@ struct OrderCard: View {
     @State private var cancel = false
     var body: some View {
         VStack(spacing: 16) {
-            HStack { Text(order.screening.cinema.name).font(.caption.bold()); Spacer(); Text(order.status.label).font(.caption).foregroundStyle(order.status == .paid ? .green : Palette.accent) }
+            HStack { ChineseText(order.screening.cinema.name, style: .caption1, weight: .semibold); Spacer(); Text(order.status.label).font(.caption).foregroundStyle(order.status == .paid ? .green : Palette.accent).fixedSize() }
             Button { router.push(.order(order.id)) } label: {
                 HStack(spacing: 14) {
                     Poster(movie: order.movie).frame(width: 50)
-                    VStack(alignment: .leading, spacing: 7) { Text(order.movie.title).font(.subheadline.bold()); Text(DayKey.label(order.day) + " · " + order.screening.time).font(.caption).foregroundStyle(Palette.muted); Text(order.seats.joined(separator: " · ")).font(.caption).foregroundStyle(Palette.muted) }.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 7) { ChineseText(order.movie.title, style: .subheadline, weight: .semibold); ChineseText(DayKey.label(order.day) + " · " + order.screening.time, style: .caption1, color: .secondaryLabel); Text(order.seats.joined(separator: " · ")).font(.caption).foregroundStyle(Palette.muted) }.frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.muted)
                 }
             }.buttonStyle(.plain)
             Divider()
-            HStack {
-                Text("合计 " + Money.text(order.bill.totalCents)).font(.subheadline.bold()); Spacer()
+            AdaptiveRow(threshold: 400) {
+                Text("合计 " + Money.text(order.bill.totalCents)).font(.subheadline.bold()).fixedSize()
                 if order.status == .pending {
                     Button("取消") { cancel = true }.font(.caption)
                     Button("去支付") { router.showPayment(order.id) }.font(.subheadline.bold()).padding(.horizontal, 15).padding(.vertical, 8).background(Palette.accent.opacity(0.1), in: Capsule())
@@ -154,7 +154,7 @@ struct OrdersView: View {
     @State private var filter = "全部"
     private var orders: [TicketOrder] { store.snapshot.orders.filter { filter == "全部" || $0.status.label == filter || (filter == "已关闭" && [.expired, .cancelled].contains($0.status)) } }
     var body: some View {
-        Page {
+        Page(maxWidth: 640) {
             Picker("订单状态", selection: $filter) { ForEach(["全部", "待支付", "已完成", "已关闭"], id: \.self) { Text($0) } }.pickerStyle(.segmented)
             if orders.isEmpty { EmptyMessage(title: "暂无订单", detail: "从一部好电影，开启下一次观影。") }
             ForEach(orders) { order in OrderCard(order: order) }
@@ -168,7 +168,7 @@ struct OrderDetail: View {
     @State private var cancel = false
     private var order: TicketOrder? { store.snapshot.orders.first { $0.id == orderID } }
     var body: some View {
-        Page {
+        Page(maxWidth: 640) {
             if let order {
                 VStack(spacing: 12) {
                     Image(systemName: order.status == .paid ? "checkmark.circle" : "clock").font(.largeTitle).foregroundStyle(Palette.accent)
@@ -182,7 +182,7 @@ struct OrderDetail: View {
                     Label("订单已创建", systemImage: "checkmark.circle.fill")
                     Label(order.status == .paid ? "支付完成" : "等待支付", systemImage: order.status == .paid ? "checkmark.circle.fill" : "circle")
                     Label(order.status == .paid ? "电子票已生成" : "等待出票", systemImage: order.status == .paid ? "checkmark.circle.fill" : "circle")
-                    if order.status == .paid { Text("支付方式：" + order.payment.rawValue).font(.caption).foregroundStyle(Palette.muted) }
+                    if order.status == .paid { ChineseText("支付方式：" + order.payment.rawValue, style: .caption1, color: .secondaryLabel) }
                     Text("订单编号：" + order.id.uuidString).font(.caption2).foregroundStyle(Palette.muted).textSelection(.enabled)
                 }.font(.subheadline).surface()
                 if order.status == .pending { Button("取消订单", role: .destructive) { cancel = true }.frame(maxWidth: .infinity) }

@@ -24,7 +24,7 @@ struct PrimaryButton: View {
     var disabled = false
     let action: () -> Void
     var body: some View {
-        Button(action: action) { Text(title).font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity).padding(.vertical, 17) }
+        Button(action: action) { ChineseText(title, style: .headline, weight: .semibold, color: .white, alignment: .center).frame(maxWidth: .infinity).padding(.horizontal, 18).padding(.vertical, 17) }
         .buttonStyle(.plain).foregroundStyle(.white)
         .background(disabled ? Color.gray.opacity(0.5) : Palette.accent, in: Capsule())
         .shadow(color: disabled ? .clear : Palette.accent.opacity(0.2), radius: 12, y: 7)
@@ -40,25 +40,74 @@ extension View {
         safeAreaInset(edge: .bottom) { content().frame(maxWidth: 760).padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10).frame(maxWidth: .infinity).background(.ultraThinMaterial) }
     }
 }
+private struct ContentWidthKey: EnvironmentKey { static let defaultValue: CGFloat = 350 }
+extension EnvironmentValues {
+    var contentWidth: CGFloat { get { self[ContentWidthKey.self] } set { self[ContentWidthKey.self] = newValue } }
+}
 struct Page<Content: View>: View {
     let content: Content
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    let maximumWidth: CGFloat
+    init(maxWidth: CGFloat = 960, @ViewBuilder content: () -> Content) { maximumWidth = maxWidth; self.content = content() }
     var body: some View {
-        ScrollView { VStack(alignment: .leading, spacing: 20) { content }.padding(20).frame(maxWidth: 900).frame(maxWidth: .infinity) }
-        .background(Palette.background).scrollDismissesKeyboard(.interactively)
+        GeometryReader { geometry in
+            let gutter = CGFloat(ResponsiveRules.gutter(width: Double(geometry.size.width)))
+            let width = max(1, min(maximumWidth, geometry.size.width - gutter * 2))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) { content }
+                    .frame(width: width, alignment: .leading)
+                    .environment(\.contentWidth, width)
+                    .padding(.horizontal, gutter).padding(.vertical, 20)
+                    .frame(maxWidth: .infinity)
+            }.scrollDismissesKeyboard(.interactively)
+        }.background(Palette.background)
+    }
+}
+/// Keep labels in one piece; reflow the row when width or Dynamic Type needs it.
+struct AdaptiveRow<Content: View>: View {
+    @Environment(\.contentWidth) private var width
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var threshold: CGFloat = 440
+    let content: Content
+    init(threshold: CGFloat = 440, @ViewBuilder content: () -> Content) { self.threshold = threshold; self.content = content() }
+    var body: some View {
+        let layout = width < threshold || typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        layout { content }
+    }
+}
+struct TagFlow: Layout {
+    var spacing: CGFloat = 8
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? 350, subviews: subviews).size
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let layout = arrange(width: bounds.width, subviews: subviews)
+        for (index, point) in layout.points.enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, points: [CGPoint]) {
+        var x: CGFloat = 0; var y: CGFloat = 0; var rowHeight: CGFloat = 0; var points: [CGPoint] = []
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            points.append(CGPoint(x: x, y: y)); x += size.width + spacing; rowHeight = max(rowHeight, size.height)
+        }
+        return (CGSize(width: width, height: y + rowHeight), points)
     }
 }
 struct Heading: View {
     let title: String
-    var body: some View { Text(title).font(.system(size: 21, weight: .bold)).foregroundStyle(.primary) }
+    var body: some View { ChineseText(title, style: .title3, weight: .bold) }
 }
 struct Tag: View {
     let title: String
-    var body: some View { Text(title).font(.caption).foregroundStyle(Palette.muted).padding(.horizontal, 8).padding(.vertical, 4).background(Palette.line.opacity(0.65), in: RoundedRectangle(cornerRadius: 5)) }
+    var body: some View { Text(title).font(.caption).foregroundStyle(Palette.muted).fixedSize().padding(.horizontal, 8).padding(.vertical, 4).background(Palette.line.opacity(0.65), in: RoundedRectangle(cornerRadius: 5)) }
 }
 struct InfoNotice: View {
     let text: String
-    var body: some View { Label(text, systemImage: "info.circle").font(.footnote).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { HStack(alignment: .top, spacing: 8) { Image(systemName: "info.circle").font(.footnote).foregroundStyle(Palette.muted).padding(.top, 2); ChineseText(text, style: .footnote, color: .secondaryLabel) } }
 }
 struct Poster: View {
     let movie: Movie
@@ -67,17 +116,27 @@ struct Poster: View {
         .aspectRatio(0.76, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 15))
     }
 }
+struct AdaptiveGrid<Content: View>: View {
+    @Environment(\.contentWidth) private var width
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var compact = false
+    let content: Content
+    init(compact: Bool = false, @ViewBuilder content: () -> Content) { self.compact = compact; self.content = content() }
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 14), count: ResponsiveRules.columns(width: Double(width), compact: compact, accessibility: typeSize.isAccessibilitySize)), alignment: .leading, spacing: 20) { content }
+    }
+}
 struct MovieGrid: View {
     let movies: [Movie]
     var compact = false
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 95 : 150), spacing: 14)], alignment: .leading, spacing: 20) {
+        AdaptiveGrid(compact: compact) {
             ForEach(movies) { movie in
                 NavigationLink(value: Route.movie(movie.id)) {
                     VStack(alignment: .leading, spacing: 7) {
                         Poster(movie: movie)
-                        Text(movie.title).font(.system(size: compact ? 13 : 15, weight: .semibold)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(movie.comingSoon ? "即将上映" : String(format: "%.1f · %@", movie.score, movie.genre)).font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                        ChineseText(movie.title, style: compact ? .footnote : .subheadline, weight: .semibold)
+                        ChineseText(movie.comingSoon ? "即将上映" : String(format: "%.1f · %@", movie.score, movie.genre), style: .caption1, color: .secondaryLabel)
                     }
                 }.buttonStyle(.plain)
             }
@@ -87,11 +146,11 @@ struct MovieGrid: View {
 struct EmptyMessage: View {
     let title: String
     let detail: String
-    var body: some View { ContentUnavailableView(title, systemImage: "ticket", description: Text(detail)).frame(maxWidth: .infinity).padding(.vertical, 50) }
+    var body: some View { VStack(spacing: 18) { Image(systemName: "ticket").font(.largeTitle).foregroundStyle(Palette.muted); ChineseText(title, style: .title3, weight: .semibold, alignment: .center); ChineseText(detail, style: .subheadline, color: .secondaryLabel, alignment: .center) }.frame(maxWidth: .infinity).padding(.vertical, 40) }
 }
 struct PriceRow: View {
     let title: String
     let value: String
     var accent = false
-    var body: some View { HStack { Text(title).foregroundStyle(Palette.muted); Spacer(); Text(value).fontWeight(.medium).foregroundStyle(accent ? Palette.accent : .primary) }.font(.subheadline) }
+    var body: some View { HStack(alignment: .top, spacing: 14) { ChineseText(title, style: .subheadline, color: .secondaryLabel); Text(value).font(.subheadline.weight(.medium)).foregroundStyle(accent ? Palette.accent : .primary).fixedSize() } }
 }

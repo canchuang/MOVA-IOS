@@ -5,12 +5,12 @@ struct CinemaCard: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(cinema.name).font(.headline)
-                Text(cinema.address + " · " + cinema.district).font(.caption).foregroundStyle(Palette.muted)
-                ViewThatFits(in: .horizontal) { HStack { ForEach(cinema.tags, id: \.self) { Tag(title: $0) } }; Text(cinema.tags.joined(separator: " · ")).font(.caption).foregroundStyle(Palette.muted) }
+                ChineseText(cinema.name, style: .headline, weight: .semibold)
+                ChineseText(cinema.address + " · " + cinema.district, style: .caption1, color: .secondaryLabel)
+                TagFlow { ForEach(cinema.tags, id: \.self) { Tag(title: $0) } }
                 Label(String(format: "%.1f公里", cinema.distance), systemImage: "mappin").font(.caption2).foregroundStyle(Palette.muted)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            VStack { Text(Money.text(cinema.priceCents)).font(.title3.bold()).foregroundStyle(Palette.accent); Text("起").font(.caption2).foregroundStyle(Palette.muted) }
+            VStack { Text(Money.text(cinema.priceCents)).font(.title3.bold()).foregroundStyle(Palette.accent).fixedSize(); Text("起").font(.caption2).foregroundStyle(Palette.muted) }
         }.frame(maxWidth: .infinity, alignment: .leading).surface()
     }
 }
@@ -25,7 +25,7 @@ struct CinemasView: View {
     var body: some View {
         Page {
             Button { router.sheet = .city } label: { Label(store.snapshot.preferences.city, systemImage: "mappin.circle") }.font(.subheadline.bold())
-            VStack(alignment: .leading, spacing: 10) { Text("一场好电影，从这里开始").font(.caption).foregroundStyle(Palette.muted); Text("找到你的\n理想影厅。").font(.system(size: 34, weight: .bold)) }
+            VStack(alignment: .leading, spacing: 10) { ChineseText("一场好电影，从这里开始", style: .caption1, color: .secondaryLabel); ChineseText("找到你的理想影厅。", style: .largeTitle, weight: .bold) }
             HStack {
                 Picker("区域", selection: $district) { ForEach(["全城", "滨江区", "西湖区", "上城区"], id: \.self) { Text($0) } }
                 Spacer()
@@ -45,15 +45,15 @@ struct CinemaDetail: View {
             VStack(alignment: .leading, spacing: 15) {
                 Image(systemName: "building.2.crop.circle.fill").font(.system(size: 58, weight: .ultraLight)).foregroundStyle(Palette.accent)
                 Heading(title: cinema.name)
-                Text(cinema.address + " · " + cinema.district).font(.subheadline).foregroundStyle(Palette.muted)
-                HStack { ForEach(cinema.tags, id: \.self) { Tag(title: $0) } }
+                ChineseText(cinema.address + " · " + cinema.district, style: .subheadline, color: .secondaryLabel)
+                TagFlow { ForEach(cinema.tags, id: \.self) { Tag(title: $0) } }
                 Button { router.sheet = .address(cinemaID) } label: { Label("查看位置", systemImage: "location") }
             }.frame(maxWidth: .infinity, alignment: .leading).surface()
             Heading(title: "正在放映")
             ForEach(Catalog.movies.filter { !$0.comingSoon }) { movie in
                 HStack(spacing: 18) {
                     Poster(movie: movie).frame(width: 78)
-                    VStack(alignment: .leading, spacing: 9) { Text(movie.title).font(.headline); Text("\(movie.duration)分钟 · \(movie.genre)").font(.caption).foregroundStyle(Palette.muted); NavigationLink("选择场次", value: Route.sessions(movie.id, cinemaID)).font(.subheadline.bold()) }
+                    VStack(alignment: .leading, spacing: 9) { ChineseText(movie.title, style: .headline, weight: .semibold); ChineseText("\(movie.duration)分钟 · \(movie.genre)", style: .caption1, color: .secondaryLabel); NavigationLink("选择场次", value: Route.sessions(movie.id, cinemaID)).font(.subheadline.bold()) }
                     Spacer(minLength: 0)
                 }.surface()
             }
@@ -67,7 +67,7 @@ struct AddressView: View {
             Image(systemName: "mappin.and.ellipse").font(.system(size: 72, weight: .ultraLight)).foregroundStyle(Palette.accent).frame(maxWidth: .infinity).padding(30)
             Heading(title: cinema.name)
             Text(cinema.address + " · " + cinema.district).textSelection(.enabled)
-            Text(cinema.tags.joined(separator: " · ")).font(.subheadline).foregroundStyle(Palette.muted)
+            ChineseText(cinema.tags.joined(separator: " · "), style: .subheadline, color: .secondaryLabel)
             ShareLink(item: "\(cinema.name)：\(cinema.address) · \(cinema.district)") { Label("分享影院地址", systemImage: "square.and.arrow.up") }
             InfoNotice(text: "这是影院位置示意，不是实时地图或真实导航。")
         }.navigationTitle("影院位置")
@@ -106,7 +106,7 @@ struct SessionsView: View {
             if grouped {
                 ForEach(Catalog.cinemas.filter { cinema in screenings.contains { $0.cinemaID == cinema.id } }.sorted { $0.distance < $1.distance }) { cinema in
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(cinema.name).font(.headline); Text(cinema.address).font(.caption).foregroundStyle(Palette.muted)
+                        ChineseText(cinema.name, style: .headline, weight: .semibold); ChineseText(cinema.address, style: .caption1, color: .secondaryLabel)
                         ForEach(screenings.filter { $0.cinemaID == cinema.id }) { screening in row(screening) }
                     }.surface()
                 }
@@ -119,10 +119,10 @@ struct SessionsView: View {
             store.start(movie: movieID, screening: session.id, day: day)
             if store.snapshot.draft?.screeningID == session.id { router.push(.seats) }
         } label: {
-            HStack(spacing: 14) {
-                Text(session.time).font(.system(size: 22, weight: .bold))
-                VStack(alignment: .leading, spacing: 7) { Text(session.cinema.name).font(.subheadline.bold()); Text("英语 · \(session.format) · \(session.hall)").font(.caption).foregroundStyle(Palette.muted) }.frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 7) { Text(Money.text(session.priceCents)).font(.headline).foregroundStyle(Palette.accent); Text(String(format: "%.1f公里", session.cinema.distance)).font(.caption2).foregroundStyle(Palette.muted) }
+            AdaptiveRow(threshold: 340) {
+                Text(session.time).font(.title3.bold()).monospacedDigit().fixedSize()
+                VStack(alignment: .leading, spacing: 7) { ChineseText(session.cinema.name, style: .subheadline, weight: .semibold); ChineseText("英语 · \(session.format) · \(session.hall)", style: .caption1, color: .secondaryLabel) }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 7) { Text(Money.text(session.priceCents)).font(.headline).foregroundStyle(Palette.accent).fixedSize(); Text(String(format: "%.1f公里", session.cinema.distance)).font(.caption2).foregroundStyle(Palette.muted) }
             }.padding(.vertical, 5).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }

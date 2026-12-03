@@ -7,11 +7,11 @@ struct ReviewCard: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 12) {
                 Text(String(review.author.prefix(1))).font(.headline).foregroundStyle(.white).frame(width: 36, height: 36).background(LinearGradient(colors: [.pink.opacity(0.6), .black], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                VStack(alignment: .leading, spacing: 4) { Text(review.author).font(.subheadline.bold()); Text(String(format: "%.1f 分 · 观影感受", review.score)).font(.caption2).foregroundStyle(Palette.muted) }
+                VStack(alignment: .leading, spacing: 4) { ChineseText(review.author, style: .subheadline, weight: .semibold); Text(String(format: "%.1f 分 · 观影感受", review.score)).font(.caption2).foregroundStyle(Palette.muted) }
                 Spacer()
             }
             NavigationLink(Catalog.movie(review.movieID).title, value: Route.movie(review.movieID)).font(.caption)
-            Text(review.text).font(.subheadline).foregroundStyle(Palette.muted).lineSpacing(4)
+            ChineseText(review.text, style: .subheadline, color: .secondaryLabel)
             HStack { Spacer(); Button { store.toggleLike(review.id) } label: { Label(store.snapshot.likedReviews.contains(review.id) ? "已赞" : "赞", systemImage: store.snapshot.likedReviews.contains(review.id) ? "heart.fill" : "heart").font(.caption) } }
         }.frame(maxWidth: .infinity, alignment: .leading).surface()
     }
@@ -20,8 +20,8 @@ struct CommunityView: View {
     @EnvironmentObject private var store: MOVAStore
     @EnvironmentObject private var router: Router
     var body: some View {
-        Page {
-            VStack(alignment: .leading, spacing: 12) { Text("MOVA 影迷社区").font(.caption).foregroundStyle(Palette.accent); Text("好故事，\n值得被回应。").font(.system(size: 34, weight: .bold)); Text("分享你在大银幕前的那一刻。").font(.subheadline).foregroundStyle(Palette.muted) }
+        Page(maxWidth: 640) {
+            VStack(alignment: .leading, spacing: 12) { Text("MOVA 影迷社区").font(.caption).foregroundStyle(Palette.accent); ChineseText("好故事，值得被回应。", style: .largeTitle, weight: .bold); ChineseText("分享你在大银幕前的那一刻。", style: .subheadline, color: .secondaryLabel) }
             PrimaryButton(title: "写影评") { router.push(.review(nil)) }
             ForEach(store.snapshot.reviews + [Catalog.sampleReview]) { review in ReviewCard(review: review) }
             InfoNotice(text: "演示社区仅在当前设备保存，不会发布到公共网络。")
@@ -38,7 +38,7 @@ struct ReviewEditor: View {
     @State private var text = ""
     @FocusState private var editing: Bool
     var body: some View {
-        Page {
+        Page(maxWidth: 640) {
             Picker("选择电影", selection: $selection) { ForEach(Catalog.movies) { movie in Text(movie.title).tag(movie.id) } }.pickerStyle(.menu).surface()
             VStack(spacing: 15) {
                 Text("你的评分").font(.subheadline).foregroundStyle(Palette.muted)

@@ -16,10 +16,10 @@ struct SeatsView: View {
                 let occupied = BookingEngine.occupied(store.snapshot, draft: draft, now: Date())
                 Page {
                     VStack(spacing: 12) {
-                        Text("\(Catalog.movie(draft.movieID).title) · \(DayKey.label(draft.day))").font(.caption).foregroundStyle(Palette.muted)
+                        ChineseText("\(Catalog.movie(draft.movieID).title) · \(DayKey.label(draft.day))", style: .caption1, color: .secondaryLabel, alignment: .center)
                         Button("\(session.time) · \(session.hall)") { changeSession = true }.font(.subheadline.bold()).padding(.horizontal, 25).padding(.vertical, 10).background(.white, in: Capsule())
                     }.frame(maxWidth: .infinity)
-                    HStack(spacing: 16) { legend("可选", color: Palette.line); legend("已售", color: .gray.opacity(0.2)); legend("已选", color: Palette.accent); Spacer(); Button { withAnimation { zoomed.toggle() } } label: { Image(systemName: zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel("切换座位图缩放") }
+                    TagFlow(spacing: 16) { legend("可选", color: Palette.line); legend("已售", color: .gray.opacity(0.2)); legend("已选", color: Palette.accent); Button { withAnimation { zoomed.toggle() } } label: { Image(systemName: zoomed ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel("切换座位图缩放") }
                     ScreenArc().stroke(Palette.line, lineWidth: 2).frame(height: 18).padding(.horizontal, 18).padding(.top, 20)
                     Text("银 幕").font(.caption2).foregroundStyle(Palette.muted).frame(maxWidth: .infinity)
                     GeometryReader { geo in
@@ -27,21 +27,21 @@ struct SeatsView: View {
                     }.frame(height: zoomed ? 450 : 300)
                     VStack(spacing: 14) {
                         Text("好位置，一键找到").font(.subheadline).foregroundStyle(Palette.muted)
-                        HStack { ForEach(1...4, id: \.self) { count in
+                        TagFlow { ForEach(1...4, id: \.self) { count in
                             Button("\(count)人\(count > 1 ? "连座" : "")") {
                                 let seats = BookingEngine.recommend(count: count, occupied: occupied)
                                 if seats.isEmpty { store.message = "当前没有符合条件的连座，请手动选座或更换场次。" } else { store.setSeats(seats); zoomed = true }
-                            }.font(.caption).padding(.horizontal, 12).padding(.vertical, 10).background(.white, in: Capsule())
+                            }.font(.caption).fixedSize().padding(.horizontal, 12).padding(.vertical, 10).background(.white, in: Capsule())
                         } }
-                        Text("每单最多4张 · 已选座位可再次点击取消").font(.caption2).foregroundStyle(Palette.muted)
+                        ChineseText("每单最多4张 · 已选座位可再次点击取消", style: .caption2, color: .secondaryLabel, alignment: .center)
                     }.frame(maxWidth: .infinity)
                 }
                 .navigationTitle(session.cinema.name).navigationBarTitleDisplayMode(.inline)
                 .bottomAction {
                     VStack(spacing: 14) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) { Text("已选").font(.caption).foregroundStyle(Palette.muted); Text(draft.seats.isEmpty ? "请选择座位" : draft.seats.joined(separator: ", ")).font(.title3.bold()).accessibilityIdentifier("selectedSeats") }
-                            Spacer(); Text(Money.text(session.priceCents * draft.seats.count)).font(.title2.bold()).foregroundStyle(Palette.accent)
+                        AdaptiveRow(threshold: 340) {
+                            VStack(alignment: .leading, spacing: 4) { Text("已选").font(.caption).foregroundStyle(Palette.muted); ChineseText(draft.seats.isEmpty ? "请选择座位" : draft.seats.joined(separator: ", "), style: .title3, weight: .semibold).accessibilityIdentifier("selectedSeats") }
+                            Text(Money.text(session.priceCents * draft.seats.count)).font(.title2.bold()).foregroundStyle(Palette.accent)
                         }
                         PrimaryButton(title: "继续", disabled: draft.seats.isEmpty) { store.autoCoupon(); router.push(.checkout) }
                     }
@@ -93,9 +93,9 @@ struct BookingSummary: View {
         HStack(spacing: 14) {
             Poster(movie: movie).frame(width: 64)
             VStack(alignment: .leading, spacing: 7) {
-                Text(movie.title).font(.headline)
-                Text(session.cinema.name + " · " + session.hall).font(.caption).foregroundStyle(Palette.muted)
-                Text(DayKey.label(day) + " · " + session.time + " · " + session.format).font(.caption).foregroundStyle(Palette.muted)
+                ChineseText(movie.title, style: .headline, weight: .semibold)
+                ChineseText(session.cinema.name + " · " + session.hall, style: .caption1, color: .secondaryLabel)
+                ChineseText(DayKey.label(day) + " · " + session.time + " · " + session.format, style: .caption1, color: .secondaryLabel)
                 Text(seats.joined(separator: " · ")).font(.subheadline.bold())
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.surface()
@@ -110,7 +110,7 @@ struct CheckoutView: View {
                 let screening = Catalog.screening(draft.screeningID)
                 let coupon = Catalog.coupons.first { $0.id == draft.couponID && !store.snapshot.usedCoupons.contains($0.id) }
                 let bill = BookingEngine.bill(priceCents: screening.priceCents, count: draft.seats.count, coupon: coupon)
-                Page {
+                Page(maxWidth: 640) {
                     BookingSummary(movieID: draft.movieID, screeningID: draft.screeningID, day: draft.day, seats: draft.seats)
                     BillView(bill: bill, count: draft.seats.count)
                     Heading(title: "优惠券")
@@ -123,7 +123,7 @@ struct CheckoutView: View {
                     if store.snapshot.nickname.isEmpty {
                         Button { router.sheet = .profile } label: { Label("填写影迷昵称后继续下单", systemImage: "person.crop.circle").frame(maxWidth: .infinity).surface() }
                     }
-                    VStack(alignment: .leading, spacing: 7) { Text("购票须知").font(.subheadline.bold()); Text("1. 本次为交互演示，不会产生真实扣款。\n2. 订单保留10分钟，过期释放座位。\n3. 支付完成后可在我的订单查看演示电子票。").font(.caption).foregroundStyle(Palette.muted).lineSpacing(5) }
+                    VStack(alignment: .leading, spacing: 7) { Text("购票须知").font(.subheadline.bold()); ChineseText("1. 本次为交互演示，不会产生真实扣款。\n2. 订单保留10分钟，过期释放座位。\n3. 支付完成后可在我的订单查看演示电子票。", style: .caption1, color: .secondaryLabel) }
                 }
                 .bottomAction { PrimaryButton(title: "支付 \(Money.text(bill.totalCents))", disabled: draft.seats.isEmpty) {
                     guard !store.snapshot.nickname.isEmpty else { router.sheet = .profile; return }
@@ -151,9 +151,9 @@ struct CouponCard: View {
     var used = false
     var selected = false
     var body: some View {
-        HStack(spacing: 15) {
+        AdaptiveRow(threshold: 360) {
             Text(Money.text(coupon.valueCents)).font(.title.bold()).foregroundStyle(Palette.accent).frame(minWidth: 70)
-            VStack(alignment: .leading, spacing: 6) { Text(coupon.title).font(.subheadline.bold()); Text("满\(Money.text(coupon.minimumCents))可用 · \(used ? "已使用" : "可使用")").font(.caption).foregroundStyle(Palette.muted) }.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 6) { ChineseText(coupon.title, style: .subheadline, weight: .semibold); ChineseText("满\(Money.text(coupon.minimumCents))可用 · \(used ? "已使用" : "可使用")", style: .caption1, color: .secondaryLabel) }.frame(maxWidth: .infinity, alignment: .leading)
             if selected { Image(systemName: "largecircle.fill.circle").foregroundStyle(Palette.accent) }
         }.surface().overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(selected ? Palette.accent : .clear))
     }

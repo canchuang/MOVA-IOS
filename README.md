@@ -2,7 +2,7 @@
 
 从 MOVA React 电影购票原型迁移的独立 iPhone / iPad 应用工程。保留浅灰底、橙红主色、圆角卡片与「电影／影院／我的」三栏信息架构，使用 SwiftUI 原生页面、导航、弹窗和键盘。
 
-版本：0.1.0 (1) · 最低 iOS / iPadOS 17。
+版本：0.1.1 (2) · 最低 iOS / iPadOS 17。
 
 ## 在 iPad 上打开
 
@@ -21,6 +21,14 @@
 - 选座 → 结算 → 优惠券 → 模拟支付 → 支付成功 → 电子票 → 订单与继续支付／取消。
 - 我的想看、已看、预约抢票偏好、上映提醒开关、优惠券、通知偏好、支付方式、昵称与设置。
 - iPad 宽屏侧栏，窄屏原生 TabView；使用同一导航路径与状态应对尺寸变化。
+
+## 响应式与中文排版
+
+- 按窗口实际宽度调整边距、海报列数、卡片排列与侧栏；iPad 分屏也按可用宽度适配。
+- 窄屏操作区自动纵排；标签整块换行；阅读和支付内容设置最大行宽，避免平板上文字过度拉长。
+- 标题、正文和主要按钮按实际字体测量断行，优先避免单字成行，同时约束行首闭标点、行尾开标点。
+- 跟随系统字体大小；辅助功能大字号使用单列，并允许卡片与按钮随文字增高。
+- 断行仅影响显示；昵称、影评与订单原文不插入隐藏字符。正在编辑的内容继续使用系统编辑器。
 
 ## 状态与数据
 
@@ -49,7 +57,7 @@ swiftc -parse-as-library -swift-version 5 \
 /tmp/mova-checks
 ```
 
-GitHub Actions 自动运行核心规则检查和 iOS 模拟器构建，并提供工程 ZIP 与构建日志。
+GitHub Actions 自动运行48项核心规则检查、751项响应式／断行检查、iOS 模拟器构建与真实 UIKit 字体测量测试，并提供工程 ZIP 与日志。
 
 ## 工程目录
 
@@ -57,6 +65,8 @@ GitHub Actions 自动运行核心规则检查和 iOS 模拟器构建，并提供
 - `Sources/AppModule/Core/`（位于 `.swiftpm` 内）：纯 Foundation 模型、计价、锁座、订单状态、序列化。
 - `NativeValidation/`：签名无关的 Xcode 构建入口。
 - `Validation/CoreChecks.swift`：金额、冲突、过期、重复支付、序列化等回归检查。
+- `Validation/ResponsiveChecks.swift`：窗口宽度、列数与中文断行回归检查。
+- `NativeValidation/Tests/TypographyTests.swift`：iOS 真实字体、字号、行宽与高度检查。
 - `scripts/generate_project.py`：从共享源文件生成 Xcode 工程；新增 Swift 文件后运行。
 - `docs/MIGRATION.md`：React 对照、限制与设备验收步骤。
 

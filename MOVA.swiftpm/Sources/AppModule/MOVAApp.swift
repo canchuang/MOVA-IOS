@@ -39,11 +39,12 @@ struct MOVARoot: View {
     @EnvironmentObject private var store: MOVAStore
     @EnvironmentObject private var router: Router
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var splash = true
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     var body: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 850
+            let wide = ResponsiveRules.sidebar(width: Double(geometry.size.width), accessibility: typeSize.isAccessibilitySize)
             HStack(spacing: 0) {
                 if wide { sidebar.frame(width: 230); Divider() }
                 NavigationStack(path: $router.path) {
@@ -75,9 +76,9 @@ struct MOVARoot: View {
         } message: { Text(store.message ?? "") }
     }
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        ScrollView { VStack(alignment: .leading, spacing: 28) {
             HStack { Artwork(name: "logo").frame(width: 38, height: 32).clipped(); Text("MOVA").font(.title.bold()) }.padding(.top, 32)
-            Text("寻找你的下一部电影").font(.caption).foregroundStyle(Palette.muted)
+            ChineseText("寻找你的下一部电影", style: .caption1, color: .secondaryLabel)
             ForEach(RootTab.allCases) { tab in
                 Button { router.tab = tab; router.path = [] } label: {
                     Label(tab.rawValue, systemImage: tab.symbol).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(14)
@@ -89,7 +90,7 @@ struct MOVARoot: View {
             Spacer()
             Button { router.push(.settings) } label: { Label("设置", systemImage: "gearshape") }
             Text("原生交互演示").font(.caption2).foregroundStyle(Palette.muted)
-        }.padding(22)
+        }.padding(22) }
     }
     @ViewBuilder private func rootPage(_ tab: RootTab) -> some View {
         switch tab { case .movies: MoviesHome(); case .cinemas: CinemasView(); case .mine: MineView() }
