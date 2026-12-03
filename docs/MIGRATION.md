@@ -51,6 +51,8 @@ Swift Playgrounds 的 `AppleProductTypes` manifest 结构参考现有可访问�
 ## 当前验证边界
 
 - 本地 Swift 编译器可检查全部 Swift 源码语法，以及编译执行纯 Foundation 核心规则。
-- iOS 模拟器编译由仓库的 `MOVA native validation` 工作流执行，结果以 Actions 对应提交为准。
+- 原生 App 与测试包的模拟器编译由仓库的 `MOVA native validation` 工作流执行，结果以 Actions 对应提交为准。
+- 2026年12月3日，运行验证卡在模拟器 `Waiting on Data Migration`，6分钟后超时；该次未进入 UIKit 字体或界面断言。记录：https://github.com/canchuang/MOVA-IOS/actions/runs/47018282707 。
+- 常规推送执行编译与纯规则检查；需真实运行时，在 Run workflow 勾选 `run_simulator`，或在 Mac 的 Xcode 中选择可正常启动的模拟器执行 Product → Test。
 - 未在用户 iPad 实机上运行；横竖屏触控、键盘与 Swift Playgrounds 导入需要按上方清单验收。
 - 真实支付、排片接口、账号、云同步、推送、App Store 签名／商品／发布尚未接入。

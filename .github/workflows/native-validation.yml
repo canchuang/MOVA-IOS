@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_simulator:
+        description: Run UIKit typography and hosted-layout tests (requires a bootable simulator)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -28,14 +33,15 @@ jobs:
             MOVA.swiftpm/Sources/AppModule/Core/ResponsiveRules.swift \
             Validation/ResponsiveChecks.swift -o "$RUNNER_TEMP/mova-responsive-checks"
           "$RUNNER_TEMP/mova-responsive-checks"
-      - name: Build native iOS app
+      - name: Build native iOS app and test bundle
         run: |
           set -o pipefail
           xcodebuild -project NativeValidation/MOVA.xcodeproj -scheme MOVA \
-            -sdk iphonesimulator -configuration Debug \
+            -sdk iphonesimulator -configuration Debug -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/MOVA-build" \
-            CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/mova-build.log"
+            CODE_SIGNING_ALLOWED=NO build-for-testing | tee "$RUNNER_TEMP/mova-build.log"
       - name: Test real UIKit font measurements
+        if: github.event_name == 'workflow_dispatch' && inputs.run_simulator
         timeout-minutes: 6
         run: |
           set -o pipefail
@@ -46,6 +52,9 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/MOVA-build" -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- | tee "$RUNNER_TEMP/mova-typography.log"
+      - name: Record simulator validation status
+        if: github.event_name != 'workflow_dispatch' || !inputs.run_simulator
+        run: echo 'Simulator runtime tests were not run. App and test-bundle compilation plus pure-rule checks are covered. Run this workflow manually with run_simulator enabled to execute UIKit typography and hosted-layout tests.' >> "$GITHUB_STEP_SUMMARY"
       - name: Archive Swift Playgrounds app
         run: ditto -c -k --sequesterRsrc --keepParent MOVA.swiftpm "$RUNNER_TEMP/MOVA-SwiftUI.zip"
       - uses: actions/upload-artifact@v4

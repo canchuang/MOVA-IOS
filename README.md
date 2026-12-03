@@ -57,7 +57,9 @@ swiftc -parse-as-library -swift-version 5 \
 /tmp/mova-checks
 ```
 
-GitHub Actions 自动运行48项核心规则检查、751项响应式／断行检查、iOS 模拟器构建与真实 UIKit 字体测量测试，并提供工程 ZIP 与日志。
+GitHub Actions 自动运行48项核心规则检查、751项响应式／断行检查，以及原生 App 和测试包的模拟器编译，并提供工程 ZIP 与日志。真实 UIKit 字体与界面运行测试可在 Actions 的 Run workflow 中勾选 `run_simulator` 执行。
+
+本轮云端模拟器卡在系统数据迁移并超时，未进入运行测试；不能据此声称真实字体和实机布局已验收。请在 iPad 中按 `docs/MIGRATION.md` 的设备验收清单确认。
 
 ## 工程目录
 
