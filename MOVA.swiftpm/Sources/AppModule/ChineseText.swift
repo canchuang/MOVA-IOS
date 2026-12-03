@@ -17,8 +17,11 @@ struct ChineseText: UIViewRepresentable {
     func updateUIView(_ label: ChineseLabel, context: Context) { configure(label, context: context) }
     func sizeThatFits(_ proposal: ProposedViewSize, uiView label: ChineseLabel, context: Context) -> CGSize? {
         configure(label, context: context)
+        // HStack probes a zero width to learn whether a label can shrink.
+        // Returning the unwrapped ideal width here would make long copy overflow.
+        if let offered = proposal.width, offered <= 0 { return CGSize(width: 0, height: 0) }
         let offered = proposal.width ?? label.idealWidth
-        let width = offered.isFinite && offered > 0 ? offered : label.idealWidth
+        let width = offered.isFinite ? offered : label.idealWidth
         return label.measuredSize(width: width)
     }
     private func configure(_ label: ChineseLabel, context: Context) {
