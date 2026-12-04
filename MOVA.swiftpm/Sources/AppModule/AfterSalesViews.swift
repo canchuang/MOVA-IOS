@@ -21,7 +21,7 @@ struct OrderProgressPanel: View {
             if order.delivery == .failed || BookingJourney.canChange(order, now: Date()) {
                 Button("申请退款") { confirmRefund = true }.font(.subheadline.bold())
             }
-            if order.hasTicket { Text("取票码：" + order.shortID).font(.headline).textSelection(.enabled); ShareLink(item: "\(order.screening.cinema.name) · \(order.screening.cinema.address)") { Label("分享影院位置", systemImage: "mappin") } }
+            if order.hasTicket { TicketTools(order: order) }
             InfoNotice(text: "出票、退款与取票码均为本地演示，不产生真实交易。")
         }.frame(maxWidth: .infinity, alignment: .leading).surface()
             .confirmationDialog("确认原额退款 " + Money.text(order.bill.totalCents) + "？", isPresented: $confirmRefund, titleVisibility: .visible) { Button("确认退款", role: .destructive) { store.refund(order.id) } }

@@ -119,6 +119,7 @@ struct TicketView: View {
                     }.frame(maxWidth: .infinity).padding(.vertical, 14)
                 }
                 TicketPaper(order: order).padding(.bottom, 20)
+                TicketTools(order: order).surface()
                 PrimaryButton(title: success ? "查看票券" : "查看订单详情") { router.push(success ? .ticket(orderID) : .order(orderID)) }
                 if success { Button("查询订单进度") { router.push(.order(orderID)) }.frame(maxWidth: .infinity).surface() }
                 Button("返回首页") { router.home() }.frame(maxWidth: .infinity)

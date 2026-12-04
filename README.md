@@ -2,7 +2,7 @@
 
 从 MOVA React 电影购票原型迁移的独立 iPhone / iPad 应用工程。保留浅灰底、橙红主色、圆角卡片与「电影／影院／我的」三栏信息架构，使用 SwiftUI 原生页面、导航、弹窗和键盘。
 
-版本：0.2.1 (5) · 最低 iOS / iPadOS 17。
+版本：0.3.0 (6) · 最低 iOS / iPadOS 17。
 
 ## 在 iPad 上打开
 
@@ -56,7 +56,7 @@ xcodebuild -project NativeValidation/MOVA.xcodeproj -scheme MOVA \
 
 ```sh
 swiftc -parse-as-library -swift-version 5 \
-  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift Validation/JourneyChecks.swift \
+  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift Validation/JourneyChecks.swift Validation/DiscoveryChecks.swift \
   -o /tmp/mova-checks
 /tmp/mova-checks
 ```
@@ -82,7 +82,7 @@ GitHub Actions 自动运行核心规则及购票流程检查、751项响应式�
 
 设计：颜夕和。原型图片来自用户提供的 MOVA 设计资料；本仓库不额外授予第三方电影海报的版权许可。
 
-## 0.2.1 购票效率与订单闭环
+## 0.3.0 购票效率与订单闭环
 
 - 场次支持人数、单张预算、晚间时段、连座筛选，显示散场时间、服务费口径和本地退改规则。过时场次不能下单。
 - 进入场次预选连座，可手选或换一组；选座页显示位置解释与同日可用替代场次，切换需确认。
@@ -96,3 +96,12 @@ GitHub Actions 自动运行核心规则及购票流程检查、751项响应式�
 共用红色主按钮改用 SwiftUI 原生 Text 标签，完整背景和点击范围放在 Button 标签内部；不再用 UIKit 文字桥接层承载按钮标签。主按钮至少54点高，保留不可用状态，并让短按钮文字缩放保持单行。
 
 新增 `MOVAButtonTests` UI 测试：真实点击正文按钮的中央、左右边缘、底部固定按钮、弹窗内按钮；验证回调次数及禁用状态。默认 CI 编译这些测试；实际点击测试需手动开启 Run workflow 的 `run_simulator` 或在 Xcode 运行测试。本轮编译检查不代表已在用户 iPad 上确认触控。
+
+## 0.3.0 首页效率与票券使用
+
+- 首页优先显示最近一场待观影票券，并提供待支付／继续选座入口；最近购票影院仅从已出票订单去重生成。
+- 非紧凑影片卡片增加购票或预约按钮，热映可直接进入影院排片。
+- 首页精选与详情推荐依据只在开启推荐且有实际收藏依据时个性化；不再用昵称推断偏好。示例评分与本机影评均分分开标注，不虚构评分人数。
+- 影评支持剧透标记与默认折叠，旧影评继续兼容读取。
+- 已出票票券和订单详情可复制示例取票码，复制／分享影院地址，确认后打开地图搜索。影院仍是杭州原型样例，未核实真实位置。
+- 出票中、未支付或已退款订单不显示有效票码；首页仅展示未开场的已出票订单。复制、地图跳转及触控效果仍需在 iPad 实测。

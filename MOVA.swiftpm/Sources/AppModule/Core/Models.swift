@@ -103,6 +103,7 @@ struct FilmReview: Identifiable, Codable, Equatable {
     let author: String
     let score: Double
     let text: String
+    var containsSpoilers: Bool?
     let createdAt: Date
 }
 struct Preferences: Codable, Equatable {

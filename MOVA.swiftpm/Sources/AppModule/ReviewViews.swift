@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ReviewCard: View {
     let review: FilmReview
+    @State private var revealSpoilers = false
     @EnvironmentObject private var store: MOVAStore
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
@@ -11,7 +12,13 @@ struct ReviewCard: View {
                 Spacer()
             }
             NavigationLink(Catalog.movie(review.movieID).title, value: Route.movie(review.movieID)).font(.caption)
-            ChineseText(review.text, style: .subheadline, color: .secondaryLabel)
+            if review.id == Catalog.sampleReview.id { Text("示例影评").font(.caption).foregroundStyle(Palette.muted) }
+            if review.containsSpoilers == true && !revealSpoilers {
+                Button { revealSpoilers = true } label: { Label("含剧透，点击查看", systemImage: "eye.slash").font(.subheadline).frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.bordered)
+            } else {
+                ChineseText(review.text, style: .subheadline, color: .secondaryLabel)
+                if review.containsSpoilers == true { Button("收起剧透") { revealSpoilers = false }.font(.caption) }
+            }
             HStack { Spacer(); Button { store.toggleLike(review.id) } label: { Label(store.snapshot.likedReviews.contains(review.id) ? "已赞" : "赞", systemImage: store.snapshot.likedReviews.contains(review.id) ? "heart.fill" : "heart").font(.caption) } }
         }.frame(maxWidth: .infinity, alignment: .leading).surface()
     }
@@ -36,6 +43,7 @@ struct ReviewEditor: View {
     @State private var selection = Catalog.movies[0].id
     @State private var score = 8.0
     @State private var text = ""
+    @State private var containsSpoilers = false
     @FocusState private var editing: Bool
     var body: some View {
         Page(maxWidth: 640) {
@@ -50,13 +58,14 @@ struct ReviewEditor: View {
                 if text.isEmpty { Text("写下让你难忘的银幕瞬间……").foregroundStyle(Palette.muted).padding(.top, 12).padding(.leading, 5).allowsHitTesting(false) }
                 TextEditor(text: $text).focused($editing).scrollContentBackground(.hidden).frame(minHeight: 220).accessibilityLabel("影评内容")
             }.font(.subheadline).surface().contentShape(Rectangle()).onTapGesture { editing = true }
+            Toggle("这篇影评包含剧透", isOn: $containsSpoilers).font(.subheadline)
             Text("\(text.count)/500").font(.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .trailing)
             if store.snapshot.nickname.isEmpty { Button("先填写影迷昵称") { router.sheet = .profile } }
         }
         .navigationTitle("写下观影感受")
         .bottomAction { PrimaryButton(title: "发布影评", disabled: text.trimmingCharacters(in: .whitespacesAndNewlines).count < 5) {
             guard !store.snapshot.nickname.isEmpty else { router.sheet = .profile; return }
-            if store.postReview(movieID: selection, text: text, score: score) { editing = false; dismiss() }
+            if store.postReview(movieID: selection, text: text, score: score, containsSpoilers: containsSpoilers) { editing = false; dismiss() }
         } }
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("完成") { editing = false } } }
         .onAppear { selection = movieID ?? Catalog.movies[0].id }

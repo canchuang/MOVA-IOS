@@ -134,18 +134,30 @@ struct AdaptiveGrid<Content: View>: View {
     }
 }
 struct MovieGrid: View {
+    @EnvironmentObject private var router: Router
     let movies: [Movie]
     var compact = false
     var body: some View {
         AdaptiveGrid(compact: compact) {
             ForEach(movies) { movie in
-                NavigationLink(value: Route.movie(movie.id)) {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Poster(movie: movie)
-                        ChineseText(movie.title, style: compact ? .footnote : .subheadline, weight: .semibold)
-                        ChineseText(movie.comingSoon ? "即将上映" : String(format: "%.1f · %@", movie.score, movie.genre), style: .caption1, color: .secondaryLabel)
+                VStack(alignment: .leading, spacing: 10) {
+                    NavigationLink(value: Route.movie(movie.id)) {
+                        VStack(alignment: .leading, spacing: 7) {
+                            Poster(movie: movie)
+                            ChineseText(movie.title, style: compact ? .footnote : .subheadline, weight: .semibold).allowsHitTesting(false)
+                            ChineseText(movie.comingSoon ? "即将上映" : String(format: "%.1f · 示例评分 · %@", movie.score, movie.genre), style: .caption1, color: .secondaryLabel).allowsHitTesting(false)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    if !compact {
+                        Button {
+                            if movie.comingSoon { router.sheet = .reservation(movie.id) }
+                            else { router.push(.sessions(movie.id, nil)) }
+                        } label: {
+                            Text(movie.comingSoon ? "预约" : "购票").font(.subheadline.bold())
+                                .lineLimit(1).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.borderedProminent).tint(Palette.accent)
                     }
-                }.buttonStyle(.plain)
+                }
             }
         }
     }

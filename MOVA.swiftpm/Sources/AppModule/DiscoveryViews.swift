@@ -3,6 +3,7 @@ import SwiftUI
 struct MoviesHome: View {
     @EnvironmentObject private var store: MOVAStore
     @EnvironmentObject private var router: Router
+    private var featured: Movie { DiscoveryGuide.featured(store.snapshot) }
     var body: some View {
         Page {
             HStack {
@@ -10,15 +11,16 @@ struct MoviesHome: View {
                 Spacer()
                 Button { router.sheet = .profile } label: { Image(systemName: store.snapshot.nickname.isEmpty ? "person.circle" : "person.crop.circle.fill").font(.title2) }.accessibilityLabel("影迷档案")
             }
-            if !store.snapshot.nickname.isEmpty {
-                NavigationLink(value: Route.movie("resident")) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in HomeBookingShortcuts(now: context.date) }
+            Group {
+                NavigationLink(value: Route.movie(featured.id)) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("为你推荐").font(.caption).fixedSize().padding(6).background(Palette.accent.opacity(0.7), in: Capsule())
-                        ChineseText("生化危机：爆发夜", style: .title2, weight: .bold, color: .white)
-                        ChineseText("因为你关注了科幻与惊悚", style: .caption1, color: .white)
+                        Text(DiscoveryGuide.recommendationReason(for: featured, state: store.snapshot) == nil ? "热映精选" : "收藏相关推荐").font(.caption).fixedSize().padding(6).background(Palette.accent.opacity(0.7), in: Capsule())
+                        ChineseText(featured.title, style: .title2, weight: .bold, color: .white)
+                        ChineseText(DiscoveryGuide.recommendationReason(for: featured, state: store.snapshot) ?? "热映示例 · 查看影院与场次", style: .caption1, color: .white)
                     }.padding(18).frame(maxWidth: .infinity, minHeight: 180, alignment: .bottomLeading)
                     .foregroundStyle(.white)
-                    .background { GeometryReader { geometry in ZStack { Artwork(name: "still2").frame(width: geometry.size.width, height: geometry.size.height).clipped(); LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom) } } }
+                    .background { GeometryReader { geometry in ZStack { Artwork(name: featured.id == "resident" ? "still2" : featured.poster).frame(width: geometry.size.width, height: geometry.size.height).clipped(); LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom) } } }
                     .clipShape(RoundedRectangle(cornerRadius: 22))
                 }.buttonStyle(.plain)
             }
@@ -27,8 +29,7 @@ struct MoviesHome: View {
             section("即将上映", filter: "待映")
             MovieGrid(movies: Catalog.movies.filter(\.comingSoon), compact: true)
             NavigationLink(value: Route.community) { Label { VStack(alignment: .leading, spacing: 5) { ChineseText("散场以后，聊聊电影", style: .headline, weight: .semibold); ChineseText("看看影迷们的银幕故事", style: .caption1, color: .secondaryLabel) } } icon: { Image(systemName: "bubble.left.and.bubble.right").font(.title2).padding(.trailing, 8) }.frame(maxWidth: .infinity, alignment: .leading).surface() }.buttonStyle(.plain)
-            if store.snapshot.nickname.isEmpty { PrimaryButton(title: "登录获取专属推荐") { router.sheet = .profile } }
-            if store.snapshot.draft != nil { Button("继续上次选座") { router.push(.seats) }.frame(maxWidth: .infinity) }
+            if store.snapshot.nickname.isEmpty { PrimaryButton(title: "设置影迷昵称") { router.sheet = .profile } }
             InfoNotice(text: "影片、评分和排片为原型示例，非实时上映信息。")
         }
     }
@@ -127,12 +128,17 @@ struct MovieDetail: View {
                     ZStack { Artwork(name: "trailer").frame(height: 180).clipped(); Image(systemName: "play.circle").font(.system(size: 56, weight: .ultraLight)).foregroundStyle(.white) }
                 }.buttonStyle(.plain).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityLabel("查看预告片")
             }
-            AdaptiveRow(threshold: 320) {
-                VStack(alignment: .leading) { Text(String(format: "%.1f", movie.score)).font(.largeTitle.bold()); Text("MOVA 评分").font(.caption2).foregroundStyle(Palette.muted).fixedSize() }
-
-                VStack(alignment: .leading) { Text("6.9").font(.largeTitle.bold()).foregroundStyle(Palette.muted); Text("观众评分").font(.caption2).foregroundStyle(Palette.muted).fixedSize() }
-                Text("示例评分").font(.caption2).foregroundStyle(Palette.muted).fixedSize()
-            }.surface()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(String(format: "%.1f", movie.score)).font(.largeTitle.bold())
+                    Text("原型示例评分").font(.subheadline).foregroundStyle(Palette.muted)
+                }
+                let scores = DiscoveryGuide.localScores(movieID: movieID, state: store.snapshot)
+                if !scores.isEmpty {
+                    ChineseText(String(format: "本机影评均分 %.1f · %d 条", scores.reduce(0, +) / Double(scores.count), scores.count), style: .subheadline)
+                }
+                InfoNotice(text: "示例评分来自设计稿。你发表的影评仅用于当前设备的均分，不代表平台整体口碑。")
+            }.frame(maxWidth: .infinity, alignment: .leading).surface()
             TagFlow(spacing: 18) {
                 Button { store.toggleWish(movieID) } label: { Label(store.snapshot.wishes.contains(movieID) ? "已想看" : "想看", systemImage: store.snapshot.wishes.contains(movieID) ? "heart.fill" : "heart") }
                 Button { store.toggleSeen(movieID) } label: { Label(store.snapshot.seen.contains(movieID) ? "已看过" : "看过", systemImage: "eye") }
@@ -141,18 +147,19 @@ struct MovieDetail: View {
             Heading(title: "简介")
             ChineseText(movie.synopsis + (expanded ? "\n\n故事中每一份看似平常的线索，都可能通往未知的转折。更多剧情，等待在大银幕上揭晓。" : ""), style: .subheadline, color: .secondaryLabel)
             Button(expanded ? "收起" : "…展开") { withAnimation { expanded.toggle() } }.font(.footnote).frame(maxWidth: .infinity, alignment: .trailing)
-            VStack(alignment: .leading, spacing: 12) {
-                ChineseText("为什么推荐给你？", style: .subheadline, weight: .semibold, color: UIColor(Palette.accent))
-                InfoNotice(text: "你关注的类型：\(movie.genre)")
-                InfoNotice(text: "收藏想看，不错过下一场好故事")
-            }.font(.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading).surface()
+            if let reason = DiscoveryGuide.recommendationReason(for: movie, state: store.snapshot) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ChineseText("推荐依据", style: .subheadline, weight: .semibold, color: UIColor(Palette.accent))
+                    InfoNotice(text: reason)
+                }.frame(maxWidth: .infinity, alignment: .leading).surface()
+            }
             if movieID == "resident" {
                 Heading(title: "剧照")
                 HStack { still("still1"); still("still2") }
             }
             HStack { Heading(title: "评论"); Spacer(); NavigationLink("全部", value: Route.community).font(.subheadline) }
             if let review = store.snapshot.reviews.first(where: { $0.movieID == movieID }) { ReviewCard(review: review) } else if movieID == "resident" { ReviewCard(review: Catalog.sampleReview) } else { ChineseText("暂时没有影评，分享你的第一份感受吧。", style: .subheadline, color: .secondaryLabel) }
-            Heading(title: "猜你喜欢")
+            Heading(title: "更多电影")
             MovieGrid(movies: Catalog.movies.filter { $0.id != movieID }.prefix(3).map { $0 }, compact: true)
         }
         .bottomAction { PrimaryButton(title: movie.comingSoon ? "预约抢票" : "查找场次", action: openSessions) }

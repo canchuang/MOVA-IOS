@@ -66,9 +66,7 @@ struct AddressView: View {
         Page {
             Image(systemName: "mappin.and.ellipse").font(.system(size: 72, weight: .ultraLight)).foregroundStyle(Palette.accent).frame(maxWidth: .infinity).padding(30)
             Heading(title: cinema.name)
-            Text(cinema.address + " · " + cinema.district).textSelection(.enabled)
-            ChineseText(cinema.tags.joined(separator: " · "), style: .subheadline, color: .secondaryLabel)
-            ShareLink(item: "\(cinema.name)：\(cinema.address) · \(cinema.district)") { Label("分享影院地址", systemImage: "square.and.arrow.up") }
+            CinemaLocationActions(cinema: cinema).surface()
             InfoNotice(text: "这是影院位置示意，不是实时地图或真实导航。")
         }.navigationTitle("影院位置")
     }

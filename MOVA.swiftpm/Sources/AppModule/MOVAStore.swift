@@ -92,11 +92,11 @@ import SwiftUI
             state.reservations.removeAll { $0.movieID == value.movieID }; state.reservations.insert(value, at: 0); state.wishes.insert(value.movieID)
         }
     }
-    func postReview(movieID: String, text: String, score: Double) -> Bool {
+    func postReview(movieID: String, text: String, score: Double, containsSpoilers: Bool = false) -> Bool {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !snapshot.nickname.isEmpty, (5...500).contains(value.count), (1...10).contains(score) else { message = "请填写昵称、评分和至少5个字的影评。"; return false }
         let id = UUID()
-        commit { $0.reviews.insert(FilmReview(id: id, movieID: movieID, author: $0.nickname, score: score, text: value, createdAt: Date()), at: 0); $0.seen.insert(movieID) }
+        commit { $0.reviews.insert(FilmReview(id: id, movieID: movieID, author: $0.nickname, score: score, text: value, containsSpoilers: containsSpoilers, createdAt: Date()), at: 0); $0.seen.insert(movieID) }
         return snapshot.reviews.contains { $0.id == id }
     }
 }

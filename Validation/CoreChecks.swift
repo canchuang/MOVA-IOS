@@ -82,6 +82,7 @@ import Foundation
         do { _ = try file.load(); fatalError("Corrupt data must throw") } catch { checks += 1 }
         expect((try? Data(contentsOf: file.url)) == bad, "Corrupt file retained")
         checks += try JourneyChecks.run()
+        checks += try DiscoveryChecks.run()
         print("PASS: \(checks) Swift core checks")
     }
     static func tryLoad(_ file: SnapshotFile) -> AppSnapshot { (try? file.load()) ?? AppSnapshot() }
