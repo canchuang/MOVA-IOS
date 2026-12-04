@@ -32,7 +32,16 @@ enum AppSheet: Identifiable {
     @StateObject private var store = MOVAStore()
     @StateObject private var router = Router()
     var body: some Scene {
-        WindowGroup { MOVARoot().environmentObject(store).environmentObject(router).tint(Palette.accent).preferredColorScheme(.light) }
+        WindowGroup {
+            Group {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--button-tap-probe") { ButtonTapProbe() }
+                else { MOVARoot() }
+                #else
+                MOVARoot()
+                #endif
+            }.environmentObject(store).environmentObject(router).tint(Palette.accent).preferredColorScheme(.light)
+        }
     }
 }
 struct MOVARoot: View {

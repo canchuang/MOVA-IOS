@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       run_simulator:
-        description: Run UIKit typography and hosted-layout tests (requires a bootable simulator)
+        description: Run typography, layout and button tap tests (requires a bootable simulator)
         type: boolean
         default: false
 permissions:
@@ -40,7 +40,7 @@ jobs:
             -sdk iphonesimulator -configuration Debug -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/MOVA-build" \
             CODE_SIGNING_ALLOWED=NO build-for-testing | tee "$RUNNER_TEMP/mova-build.log"
-      - name: Test real UIKit font measurements
+      - name: Test typography and button taps
         if: github.event_name == 'workflow_dispatch' && inputs.run_simulator
         timeout-minutes: 6
         run: |
@@ -54,7 +54,7 @@ jobs:
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- | tee "$RUNNER_TEMP/mova-typography.log"
       - name: Record simulator validation status
         if: github.event_name != 'workflow_dispatch' || !inputs.run_simulator
-        run: echo 'Simulator runtime tests were not run. App and test-bundle compilation plus pure-rule checks are covered. Run this workflow manually with run_simulator enabled to execute UIKit typography and hosted-layout tests.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Simulator runtime tests were not run. App and test-bundle compilation plus pure-rule checks are covered. Run this workflow manually with run_simulator enabled to execute typography, layout and button tap tests.' >> "$GITHUB_STEP_SUMMARY"
       - name: Archive Swift Playgrounds app
         run: ditto -c -k --sequesterRsrc --keepParent MOVA.swiftpm "$RUNNER_TEMP/MOVA-SwiftUI.zip"
       - uses: actions/upload-artifact@v4

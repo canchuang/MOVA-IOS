@@ -24,11 +24,18 @@ struct PrimaryButton: View {
     var disabled = false
     let action: () -> Void
     var body: some View {
-        Button(action: action) { ChineseText(title, style: .headline, weight: .semibold, color: .white, alignment: .center).frame(maxWidth: .infinity).padding(.horizontal, 18).padding(.vertical, 17) }
-        .buttonStyle(.plain).foregroundStyle(.white)
-        .background(disabled ? Color.gray.opacity(0.5) : Palette.accent, in: Capsule())
+        Button(action: action) {
+            Text(title)
+                .font(.headline.weight(.semibold)).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 18).padding(.vertical, 17)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .background(disabled ? Color.gray.opacity(0.5) : Palette.accent, in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .shadow(color: disabled ? .clear : Palette.accent.opacity(0.2), radius: 12, y: 7)
-        .disabled(disabled).accessibilityIdentifier(title)
+        .disabled(disabled).accessibilityLabel(title).accessibilityIdentifier(title)
     }
 }
 struct Surface: ViewModifier {
