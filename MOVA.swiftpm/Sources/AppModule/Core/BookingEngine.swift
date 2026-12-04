@@ -29,7 +29,7 @@ enum BookingEngine {
     static func occupied(_ state: AppSnapshot, draft: BookingDraft, now: Date) -> Set<String> {
         var result = Catalog.sold
         for o in state.orders where o.movieID == draft.movieID && o.screeningID == draft.screeningID && o.day == draft.day {
-            if o.status == .paid || (o.status == .pending && o.expiresAt > now) { result.formUnion(o.seats) }
+            if o.holdsSeats || (o.status == .pending && o.expiresAt > now) { result.formUnion(o.seats) }
         }
         return result
     }
@@ -55,6 +55,7 @@ enum BookingEngine {
         guard let movie = Catalog.movies.first(where: { $0.id == draft.movieID }), !movie.comingSoon,
               let session = Catalog.screenings.first(where: { $0.id == draft.screeningID }) else { throw BookingError.invalidSession }
         guard DayKey.upcoming(now: now).contains(draft.day) else { throw BookingError.invalidDay }
+        guard let start = session.starts(day: draft.day), start > now else { throw BookingError.invalidSession }
         guard (1...4).contains(draft.seats.count), Set(draft.seats).count == draft.seats.count,
               draft.seats.allSatisfy(validSeat) else { throw BookingError.invalidSeats }
         let occupied = occupied(state, draft: draft, now: now)
@@ -66,7 +67,7 @@ enum BookingEngine {
         let order = TicketOrder(movieID: draft.movieID, screeningID: draft.screeningID, day: draft.day,
             seats: draft.seats.sorted(), unitPriceCents: session.priceCents, couponID: draft.couponID,
             bill: bill(priceCents: session.priceCents, count: draft.seats.count, coupon: coupon),
-            createdAt: now, expiresAt: now.addingTimeInterval(600), payment: state.preferences.payment)
+            createdAt: now, expiresAt: min(now.addingTimeInterval(600), start), payment: state.preferences.payment)
         state.orders.insert(order, at: 0); state.draft = nil
         return order
     }

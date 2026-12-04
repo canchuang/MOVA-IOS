@@ -8,6 +8,17 @@ struct SeatsView: View {
     @EnvironmentObject private var router: Router
     @State private var zoomed = true
     @State private var changeSession = false
+    @State private var party = 2
+    @State private var alternative: String?
+    private func recommend(_ count: Int, rotate: Bool = false) {
+        guard let draft else { return }
+        party = count
+        let occupied = BookingEngine.occupied(store.snapshot, draft: draft, now: Date())
+        let groups = BookingJourney.groups(count: count, occupied: occupied)
+        guard !groups.isEmpty else { store.message = "没有符合条件的连座，可查看下方替代场次。"; return }
+        let index = rotate ? ((groups.firstIndex(of: draft.seats) ?? -1) + 1) % groups.count : 0
+        store.setSeats(groups[index]); zoomed = true
+    }
     private var draft: BookingDraft? { store.snapshot.draft }
     var body: some View {
         Group {
@@ -29,12 +40,34 @@ struct SeatsView: View {
                         Text("好位置，一键找到").font(.subheadline).foregroundStyle(Palette.muted)
                         TagFlow { ForEach(1...4, id: \.self) { count in
                             Button("\(count)人\(count > 1 ? "连座" : "")") {
-                                let seats = BookingEngine.recommend(count: count, occupied: occupied)
-                                if seats.isEmpty { store.message = "当前没有符合条件的连座，请手动选座或更换场次。" } else { store.setSeats(seats); zoomed = true }
+                                recommend(count)
                             }.font(.caption).fixedSize().padding(.horizontal, 12).padding(.vertical, 10).background(.white, in: Capsule())
                         } }
+                        Button("换一组\(party)人座位") { recommend(party, rotate: true) }.font(.subheadline.bold())
+                        if !draft.seats.isEmpty { InfoNotice(text: BookingJourney.reason(draft.seats)) }
                         ChineseText("每单最多4张 · 已选座位可再次点击取消", style: .caption2, color: .secondaryLabel, alignment: .center)
                     }.frame(maxWidth: .infinity)
+                    Heading(title: "其他可选场次")
+                    ForEach(Array(Catalog.screenings.filter { $0.id != session.id && !BookingJourney.available($0, movie: draft.movieID, day: draft.day, count: party, state: store.snapshot, now: Date()).isEmpty }.prefix(3))) { item in
+                        Button { alternative = item.id } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ChineseText(item.cinema.name + " · " + item.time, style: .headline, weight: .semibold)
+                                ChineseText("\(party)人连座可选 · 单张 " + Money.text(item.priceCents) + " · " + DayKey.label(draft.day), style: .caption1, color: .secondaryLabel)
+                            }.frame(maxWidth: .infinity, alignment: .leading).surface()
+                        }.buttonStyle(.plain)
+                    }
+                    Button("查看更多日期与场次") { router.push(.sessions(draft.movieID, nil)) }
+                    InfoNotice(text: session.policy)
+                }
+                .onAppear { party = max(1, draft.seats.count) }
+                .confirmationDialog("更换场次并重新推荐座位？当前选择将替换。", isPresented: Binding(get: { alternative != nil }, set: { if !$0 { alternative = nil } })) {
+                    Button("确认更换") {
+                        if let id = alternative {
+                            store.start(movie: draft.movieID, screening: id, day: draft.day)
+                            if store.snapshot.draft?.screeningID == id { recommend(party) }
+                        }
+                        alternative = nil
+                    }
                 }
                 .navigationTitle(session.cinema.name).navigationBarTitleDisplayMode(.inline)
                 .bottomAction {
@@ -47,7 +80,7 @@ struct SeatsView: View {
                     }
                 }
                 .confirmationDialog("更换场次会清空已选座位", isPresented: $changeSession) {
-                    ForEach(Catalog.screenings.filter { $0.cinemaID == session.cinemaID }) { item in
+                    ForEach(Catalog.screenings.filter { $0.cinemaID == session.cinemaID && ($0.starts(day: draft.day) ?? .distantPast) > Date() }) { item in
                         Button("\(item.time) · \(item.hall) · \(item.format)") { store.start(movie: draft.movieID, screening: item.id, day: draft.day) }
                     }
                 }
@@ -70,7 +103,7 @@ struct SeatsView: View {
                             .frame(width: size, height: size)
                             .foregroundStyle(selected ? .white : Palette.muted)
                             .background(selected ? Palette.accent : Palette.line.opacity(sold ? 0.35 : 0.8), in: RoundedRectangle(cornerRadius: zoomed ? 8 : 13))
-                            .overlay(RoundedRectangle(cornerRadius: zoomed ? 8 : 13).strokeBorder(row >= 3 && row <= 5 && col >= 3 && col <= 6 ? Palette.accent.opacity(0.45) : .clear, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+
                         }.buttonStyle(.plain).disabled(sold).padding(.leading, col == 5 ? 10 : 0)
                             .accessibilityLabel("\(seat) \(sold ? "已售" : selected ? "已选" : "可选")")
                             .accessibilityIdentifier("seat-\(seat)")
@@ -95,7 +128,7 @@ struct BookingSummary: View {
             VStack(alignment: .leading, spacing: 7) {
                 ChineseText(movie.title, style: .headline, weight: .semibold)
                 ChineseText(session.cinema.name + " · " + session.hall, style: .caption1, color: .secondaryLabel)
-                ChineseText(DayKey.label(day) + " · " + session.time + " · " + session.format, style: .caption1, color: .secondaryLabel)
+                ChineseText((day == DayKey.string(Date()) ? "今天 · " : "") + DayKey.label(day) + " · " + session.time + " · " + session.format, style: .caption1, color: .secondaryLabel)
                 Text(seats.joined(separator: " · ")).font(.subheadline.bold())
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.surface()
@@ -113,6 +146,7 @@ struct CheckoutView: View {
                 Page(maxWidth: 640) {
                     BookingSummary(movieID: draft.movieID, screeningID: draft.screeningID, day: draft.day, seats: draft.seats)
                     BillView(bill: bill, count: draft.seats.count)
+                    InfoNotice(text: screening.policy)
                     Heading(title: "优惠券")
                     ForEach(Catalog.coupons) { item in
                         let used = store.snapshot.usedCoupons.contains(item.id)

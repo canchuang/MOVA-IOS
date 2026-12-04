@@ -20,6 +20,7 @@ struct PaymentView: View {
     @EnvironmentObject private var router: Router
     @State private var method: PaymentMethod = .wechat
     @State private var busy = false
+    @State private var simulation = "正常出票"
     private var order: TicketOrder? { store.snapshot.orders.first { $0.id == orderID } }
     var body: some View {
         Group {
@@ -42,11 +43,15 @@ struct PaymentView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text("支付剩余时间 " + BookingEngine.countdown(order, now: context.date)).font(.caption).foregroundStyle(Palette.accent).padding(.horizontal, 22).padding(.vertical, 8).background(Palette.accent.opacity(0.08), in: Capsule()).frame(maxWidth: .infinity)
                     }
+                    InfoNotice(text: order.screening.policy)
+                    DisclosureGroup("演示异常流程") {
+                        Picker("模拟结果", selection: $simulation) { ForEach(["正常出票", "支付失败", "出票失败"], id: \.self) { Text($0) } }.pickerStyle(.menu)
+                    }.font(.footnote)
                     InfoNotice(text: "演示支付，不会扣款，也无需输入付款密码。")
                 }
                 .bottomAction { PrimaryButton(title: busy ? "正在确认…" : "支付 \(Money.text(order.bill.totalCents))", disabled: busy || (order.couponID.map { store.snapshot.usedCoupons.contains($0) } ?? false)) { busy = true } }
             } else if let order, order.status == .paid {
-                Page(maxWidth: 640) { EmptyMessage(title: "订单已支付", detail: "电子票已为你准备好。"); PrimaryButton(title: "查看电子票") { router.push(.ticket(orderID)) } }
+                Page(maxWidth: 640) { OrderProgressPanel(order: order); PrimaryButton(title: "查看订单进度") { router.push(.order(orderID)) } }
             } else {
                 Page(maxWidth: 640) { EmptyMessage(title: "订单已关闭", detail: "支付超时或订单取消，座位已释放。"); PrimaryButton(title: "重新选择电影") { router.home() } }
             }
@@ -56,7 +61,8 @@ struct PaymentView: View {
         .task(id: busy) {
             guard busy else { return }
             do { try await Task.sleep(nanoseconds: 650_000_000) } catch { return }
-            if store.pay(orderID, method: method) { router.path = [.orders, .success(orderID)] }
+            if simulation == "支付失败" { store.message = "模拟支付未完成，未扣款。座位仍在保留时间内，可以重新支付。" }
+            else if store.pay(orderID, method: method, issueFailure: simulation == "出票失败") { router.path = [.orders, .success(orderID)] }
             busy = false
         }
         .onDisappear { busy = false }
@@ -104,7 +110,7 @@ struct TicketView: View {
     @EnvironmentObject private var router: Router
     var body: some View {
         Page(maxWidth: 640) {
-            if let order = store.snapshot.orders.first(where: { $0.id == orderID }), order.status == .paid {
+            if let order = store.snapshot.orders.first(where: { $0.id == orderID }), order.hasTicket {
                 if success {
                     VStack(spacing: 17) {
                         Image(systemName: "checkmark").font(.system(size: 37, weight: .light)).foregroundStyle(Palette.accent).frame(width: 75, height: 75).background(Palette.accent.opacity(0.08), in: Circle()).overlay(Circle().strokeBorder(Palette.accent.opacity(0.5))).shadow(color: Palette.accent.opacity(0.3), radius: 25)
@@ -117,6 +123,9 @@ struct TicketView: View {
                 if success { Button("查询订单进度") { router.push(.order(orderID)) }.frame(maxWidth: .infinity).surface() }
                 Button("返回首页") { router.home() }.frame(maxWidth: .infinity)
                 InfoNotice(text: "本票为交互演示，不能用于真实入场。")
+            } else if let order = store.snapshot.orders.first(where: { $0.id == orderID }), order.status == .paid {
+                OrderProgressPanel(order: order)
+                Button("查看订单详情") { router.push(.order(orderID)) }
             } else { EmptyMessage(title: "票券暂不可用", detail: "完成支付后即可查看演示电子票。") }
         }.navigationTitle(success ? "支付成功" : "电子票").navigationBarTitleDisplayMode(.inline)
     }
@@ -128,7 +137,7 @@ struct OrderCard: View {
     @State private var cancel = false
     var body: some View {
         VStack(spacing: 16) {
-            HStack { ChineseText(order.screening.cinema.name, style: .caption1, weight: .semibold); Spacer(); Text(order.status.label).font(.caption).foregroundStyle(order.status == .paid ? .green : Palette.accent).fixedSize() }
+            HStack { ChineseText(order.screening.cinema.name, style: .caption1, weight: .semibold); Spacer(); Text(order.progressLabel).font(.caption).foregroundStyle(order.status == .paid ? .green : Palette.accent).fixedSize() }
             Button { router.push(.order(order.id)) } label: {
                 HStack(spacing: 14) {
                     Poster(movie: order.movie).frame(width: 50)
@@ -142,7 +151,7 @@ struct OrderCard: View {
                 if order.status == .pending {
                     Button("取消") { cancel = true }.font(.caption)
                     Button("去支付") { router.showPayment(order.id) }.font(.subheadline.bold()).padding(.horizontal, 15).padding(.vertical, 8).background(Palette.accent.opacity(0.1), in: Capsule())
-                } else if order.status == .paid { Button("查看票券") { router.push(.ticket(order.id)) }.font(.subheadline) }
+                } else if order.status == .paid { Button(order.hasTicket ? "查看票券" : "查看进度") { router.push(order.hasTicket ? .ticket(order.id) : .order(order.id)) }.font(.subheadline) }
                 else { NavigationLink("重新购票", value: Route.sessions(order.movieID, nil)).font(.subheadline) }
             }
         }.surface()
@@ -152,10 +161,14 @@ struct OrderCard: View {
 struct OrdersView: View {
     @EnvironmentObject private var store: MOVAStore
     @State private var filter = "全部"
-    private var orders: [TicketOrder] { store.snapshot.orders.filter { filter == "全部" || $0.status.label == filter || (filter == "已关闭" && [.expired, .cancelled].contains($0.status)) } }
+    private var orders: [TicketOrder] { store.snapshot.orders.filter {
+        filter == "全部" || $0.progressLabel == filter || (filter == "处理中" && $0.status == .paid && $0.delivery == .issuing) ||
+        (filter == "售后" && $0.status == .paid && [.failed, .refunding, .refunded].contains($0.delivery)) ||
+        (filter == "已关闭" && [.expired, .cancelled].contains($0.status))
+    } }
     var body: some View {
         Page(maxWidth: 640) {
-            Picker("订单状态", selection: $filter) { ForEach(["全部", "待支付", "已完成", "已关闭"], id: \.self) { Text($0) } }.pickerStyle(.segmented)
+            Picker("订单状态", selection: $filter) { ForEach(["全部", "待支付", "待观影", "处理中", "售后", "已关闭"], id: \.self) { Text($0) } }.pickerStyle(.menu)
             if orders.isEmpty { EmptyMessage(title: "暂无订单", detail: "从一部好电影，开启下一次观影。") }
             ForEach(orders) { order in OrderCard(order: order) }
         }.navigationTitle("我的订单").navigationBarTitleDisplayMode(.inline)
@@ -166,13 +179,14 @@ struct OrderDetail: View {
     @EnvironmentObject private var store: MOVAStore
     @EnvironmentObject private var router: Router
     @State private var cancel = false
+    @State private var change = false
     private var order: TicketOrder? { store.snapshot.orders.first { $0.id == orderID } }
     var body: some View {
         Page(maxWidth: 640) {
             if let order {
                 VStack(spacing: 12) {
                     Image(systemName: order.status == .paid ? "checkmark.circle" : "clock").font(.largeTitle).foregroundStyle(Palette.accent)
-                    Heading(title: order.status.label)
+                    Heading(title: order.progressLabel)
                     if order.status == .pending { Text("请在 " + BookingEngine.countdown(order, now: Date()) + " 内支付").font(.subheadline).foregroundStyle(Palette.muted) }
                 }.frame(maxWidth: .infinity).padding(15)
                 BookingSummary(movieID: order.movieID, screeningID: order.screeningID, day: order.day, seats: order.seats)
@@ -181,21 +195,25 @@ struct OrderDetail: View {
                     Heading(title: "订单进度")
                     Label("订单已创建", systemImage: "checkmark.circle.fill")
                     Label(order.status == .paid ? "支付完成" : "等待支付", systemImage: order.status == .paid ? "checkmark.circle.fill" : "circle")
-                    Label(order.status == .paid ? "电子票已生成" : "等待出票", systemImage: order.status == .paid ? "checkmark.circle.fill" : "circle")
+                    Label(order.hasTicket ? "电子票已生成" : order.status == .paid ? order.progressLabel : "等待出票", systemImage: order.hasTicket ? "checkmark.circle.fill" : "circle")
                     if order.status == .paid { ChineseText("支付方式：" + order.payment.rawValue, style: .caption1, color: .secondaryLabel) }
                     Text("订单编号：" + order.id.uuidString).font(.caption2).foregroundStyle(Palette.muted).textSelection(.enabled)
                 }.font(.subheadline).surface()
+                if order.status == .paid { OrderProgressPanel(order: order) }
+                if BookingJourney.canChange(order, now: Date()) { Button("改签同影院等价场次") { change = true }.frame(maxWidth: .infinity).surface() }
+                InfoNotice(text: order.screening.policy)
                 if order.status == .pending { Button("取消订单", role: .destructive) { cancel = true }.frame(maxWidth: .infinity) }
             } else { EmptyMessage(title: "未找到订单", detail: "请返回订单列表查看。") }
         }
         .navigationTitle("订单详情").navigationBarTitleDisplayMode(.inline)
         .bottomAction {
             if let order {
-                PrimaryButton(title: order.status == .paid ? "查看电子票" : order.status == .pending ? "继续支付" : "重新购票") {
-                    switch order.status { case .paid: router.push(.ticket(orderID)); case .pending: router.showPayment(orderID); default: router.push(.sessions(order.movieID, nil)) }
-                }
+                if order.hasTicket { PrimaryButton(title: "查看电子票") { router.push(.ticket(orderID)) } }
+                else if order.status == .pending { PrimaryButton(title: "继续支付") { router.showPayment(orderID) } }
+                else if order.status != .paid || order.delivery == .refunded { PrimaryButton(title: "重新购票") { router.push(.sessions(order.movieID, nil)) } }
             }
         }
+        .sheet(isPresented: $change) { NavigationStack { if let order { ChangeScreeningView(order: order) } } }
         .confirmationDialog("取消订单？", isPresented: $cancel) { Button("取消订单", role: .destructive) { store.cancel(orderID) } }
     }
 }

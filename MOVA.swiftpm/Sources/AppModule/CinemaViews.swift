@@ -82,8 +82,15 @@ struct SessionsView: View {
     @State private var format = "全部"
     @State private var sort = "时间"
     @State private var grouped = false
+    @State private var count = 2
+    @State private var budget = 100
+    @State private var period = "全天"
+    @State private var connectedOnly = false
+    private func groups(_ session: Screening) -> [[String]] { BookingJourney.available(session, movie: movieID, day: day, count: count, state: store.snapshot, now: Date()) }
     private var screenings: [Screening] {
-        Catalog.screenings.filter { (cinemaID == nil || $0.cinemaID == cinemaID) && (format == "全部" || $0.format == format) }.sorted {
+        Catalog.screenings.filter { (cinemaID == nil || $0.cinemaID == cinemaID) && (format == "全部" || $0.format == format) && $0.priceCents <= budget * 100 &&
+            (period == "全天" || (Int($0.time.prefix(2)) ?? 0) >= 18) && ($0.starts(day: day) ?? .distantPast) > Date() &&
+            (!connectedOnly || !groups($0).isEmpty) }.sorted {
             if sort == "价格" { return $0.priceCents == $1.priceCents ? $0.time < $1.time : $0.priceCents < $1.priceCents }
             if sort == "距离" { return $0.cinema.distance == $1.cinema.distance ? $0.time < $1.time : $0.cinema.distance < $1.cinema.distance }
             return $0.time < $1.time
@@ -101,8 +108,15 @@ struct SessionsView: View {
                 Spacer()
                 Picker("制式", selection: $format) { ForEach(["全部", "2D", "3D", "IMAX"], id: \.self) { Text($0) } }
             }.surface()
+            VStack(alignment: .leading, spacing: 12) {
+                Stepper("观影人数：\(count)人", value: $count, in: 1...4)
+                Stepper("每张预算：\(Money.text(budget * 100))以内", value: $budget, in: 30...150, step: 10)
+                Picker("时段", selection: $period) { Text("全天").tag("全天"); Text("18点以后").tag("18点以后") }.pickerStyle(.segmented)
+                Toggle("只看有\(count)人连座的场次", isOn: $connectedOnly)
+                InfoNotice(text: "预算按优惠前单张票价筛选，服务费为0。进入后预选推荐连座，可调整；余座依据本地订单计算。")
+            }.font(.subheadline).surface()
             HStack { Text("共\(screenings.count)场").font(.caption).foregroundStyle(Palette.muted); Spacer(); Button(grouped ? "按时间" : "按影院") { grouped.toggle() }.font(.subheadline) }
-            if screenings.isEmpty { EmptyMessage(title: "暂无符合条件的场次", detail: "试试其他制式或日期。") }
+            if screenings.isEmpty { EmptyMessage(title: "暂无符合条件的场次", detail: "试试放宽预算、关闭连座筛选或切换日期。"); Button("重置筛选") { format = "全部"; period = "全天"; budget = 100; connectedOnly = false } }
             if grouped {
                 ForEach(Catalog.cinemas.filter { cinema in screenings.contains { $0.cinemaID == cinema.id } }.sorted { $0.distance < $1.distance }) { cinema in
                     VStack(alignment: .leading, spacing: 12) {
@@ -117,12 +131,16 @@ struct SessionsView: View {
     private func row(_ session: Screening) -> some View {
         Button {
             store.start(movie: movieID, screening: session.id, day: day)
-            if store.snapshot.draft?.screeningID == session.id { router.push(.seats) }
+            if store.snapshot.draft?.screeningID == session.id && store.snapshot.draft?.day == day { if let seats = groups(session).first { store.setSeats(seats) }; router.push(.seats) }
         } label: {
+            VStack(alignment: .leading, spacing: 12) {
             AdaptiveRow(threshold: 340) {
                 Text(session.time).font(.title3.bold()).monospacedDigit().fixedSize()
                 VStack(alignment: .leading, spacing: 7) { ChineseText(session.cinema.name, style: .subheadline, weight: .semibold); ChineseText("英语 · \(session.format) · \(session.hall)", style: .caption1, color: .secondaryLabel) }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 7) { Text(Money.text(session.priceCents)).font(.headline).foregroundStyle(Palette.accent).fixedSize(); Text(String(format: "%.1f公里", session.cinema.distance)).font(.caption2).foregroundStyle(Palette.muted) }
+            }
+                ChineseText("预计 " + session.ends(movie: Catalog.movie(movieID), day: day) + " 散场 · " + (groups(session).isEmpty ? "暂无\(count)人连座" : "有\(count)人连座") + " · 单张票价含服务费", style: .caption1, color: .secondaryLabel)
+                ChineseText(session.policy, style: .caption1, color: .secondaryLabel)
             }.padding(.vertical, 5).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }

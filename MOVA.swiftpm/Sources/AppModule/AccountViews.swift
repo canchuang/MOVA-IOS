@@ -128,7 +128,7 @@ struct NotificationsView: View {
             }.font(.subheadline).surface()
             InfoNotice(text: "通知偏好保存在设备中，当前没有接入系统推送服务。")
             Heading(title: "消息")
-            ForEach(store.snapshot.orders.filter { $0.status == .paid }) { order in NavigationLink(value: Route.ticket(order.id)) { Label { ChineseText("\(order.movie.title) · 电子票已就绪", style: .subheadline) } icon: { Image(systemName: "checkmark.circle") }.frame(maxWidth: .infinity, alignment: .leading).surface() }.buttonStyle(.plain) }
+            ForEach(store.snapshot.orders.filter { $0.hasTicket }) { order in NavigationLink(value: Route.ticket(order.id)) { Label { ChineseText("\(order.movie.title) · 电子票已就绪", style: .subheadline) } icon: { Image(systemName: "checkmark.circle") }.frame(maxWidth: .infinity, alignment: .leading).surface() }.buttonStyle(.plain) }
         }.navigationTitle("通知")
     }
     private func preference(_ key: WritableKeyPath<Preferences, Bool>) -> Binding<Bool> { Binding(get: { store.snapshot.preferences[keyPath: key] }, set: { value in store.commit { $0.preferences[keyPath: key] = value } }) }
@@ -168,7 +168,7 @@ struct AboutView: View {
                 ChineseText("发现、选择、入场。让每一次观影，少一点犹豫，多一点期待。", style: .subheadline, color: .secondaryLabel)
             }.surface()
             VStack(alignment: .leading, spacing: 14) {
-                Heading(title: "原生交互演示 · 0.1.2")
+                Heading(title: "原生交互演示 · 0.2.0")
                 ChineseText("由 React 原型迁移至 SwiftUI。影片、评分、影院和排片为原型示例数据；模拟支付、预约与票码均不产生真实交易。", style: .footnote, color: .secondaryLabel)
                 ChineseText("订单、收藏与偏好保存在当前设备，不跨设备同步。原生应用不会自动导入浏览器中的订单。", style: .footnote, color: .secondaryLabel)
                 Text("Design by 颜夕和").font(.caption)

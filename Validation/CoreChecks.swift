@@ -6,7 +6,7 @@ import Foundation
     static func fails(_ error: BookingError, _ operation: () throws -> Void) { do { try operation(); fatalError("Expected \(error)") } catch let actual as BookingError { expect(actual == error, "Wrong error: \(actual)") } catch { fatalError("Unexpected error: \(error)") } }
     static func main() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let today = DayKey.string(now)
+        let today = DayKey.upcoming(now: now)[1]
         expect(DayKey.date("2026-02-30") == nil, "Invalid calendar day")
         expect(DayKey.upcoming(now: now).count == 7, "Seven dates")
         expect(Money.text(4550) == "¥45.50", "Cents formatting")
@@ -21,7 +21,7 @@ import Foundation
         expect(o.bill.totalCents == 8100, "Created order bill")
         expect(BookingEngine.occupied(state, draft: draft, now: now).contains("G5"), "Pending seat locked")
         fails(.seatTaken) { _ = try BookingEngine.createOrder(&state, draft: draft, now: now) }
-        var otherDate = draft; otherDate.day = DayKey.upcoming(now: now)[1]
+        var otherDate = draft; otherDate.day = DayKey.upcoming(now: now)[2]
         expect(!BookingEngine.occupied(state, draft: otherDate, now: now).contains("G5"), "Date isolation")
         var otherFilm = draft; otherFilm.movieID = "detective"
         expect(!BookingEngine.occupied(state, draft: otherFilm, now: now).contains("G5"), "Film isolation")
@@ -81,6 +81,7 @@ import Foundation
         let bad = Data("broken".utf8); try bad.write(to: file.url)
         do { _ = try file.load(); fatalError("Corrupt data must throw") } catch { checks += 1 }
         expect((try? Data(contentsOf: file.url)) == bad, "Corrupt file retained")
+        checks += try JourneyChecks.run()
         print("PASS: \(checks) Swift core checks")
     }
     static func tryLoad(_ file: SnapshotFile) -> AppSnapshot { (try? file.load()) ?? AppSnapshot() }

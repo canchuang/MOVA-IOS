@@ -22,6 +22,7 @@ import SwiftUI
     func refresh(now: Date = Date()) {
         var next = snapshot
         BookingEngine.expire(&next, now: now)
+        BookingJourney.advance(&next, now: now)
         if let draft = next.draft, !DayKey.upcoming(now: now).contains(draft.day) { next.draft = nil }
         if next != snapshot { commit { $0 = next } }
     }
@@ -36,7 +37,10 @@ import SwiftUI
     func toggleWish(_ id: String) { commit { if $0.wishes.contains(id) { $0.wishes.remove(id) } else { $0.wishes.insert(id) } } }
     func toggleSeen(_ id: String) { commit { if $0.seen.contains(id) { $0.seen.remove(id) } else { $0.seen.insert(id) } } }
     func toggleLike(_ id: UUID) { commit { if $0.likedReviews.contains(id) { $0.likedReviews.remove(id) } else { $0.likedReviews.insert(id) } } }
-    func start(movie: String, screening: String, day: String) { commit { $0.draft = BookingDraft(movieID: movie, screeningID: screening, day: day, couponID: nil) } }
+    func start(movie: String, screening: String, day: String) { commit { state in
+        guard !BookingJourney.available(Catalog.screening(screening), movie: movie, day: day, count: 1, state: state, now: Date()).isEmpty else { throw JourneyError.notAvailable }
+        state.draft = BookingDraft(movieID: movie, screeningID: screening, day: day, couponID: nil)
+    } }
     func setSeats(_ seats: [String]) {
         commit { state in
             guard var draft = state.draft else { throw BookingError.invalidSeats }
@@ -67,10 +71,19 @@ import SwiftUI
         }
         return id.flatMap { value in snapshot.orders.contains { $0.id == value } ? value : nil }
     }
-    func pay(_ id: UUID, method: PaymentMethod) -> Bool {
-        refresh(); commit { _ = try BookingEngine.pay(&$0, orderID: id, method: method, now: Date()) }
+    func pay(_ id: UUID, method: PaymentMethod, issueFailure: Bool = false) -> Bool {
+        refresh(); commit { state in
+            let wasPending = state.orders.first { $0.id == id }?.status == .pending
+            _ = try BookingEngine.pay(&state, orderID: id, method: method, now: Date())
+            if wasPending, let i = state.orders.firstIndex(where: { $0.id == id }) {
+                state.orders[i].fulfillment = .issuing; state.orders[i].transitionAt = Date().addingTimeInterval(2)
+                state.orders[i].simulateIssueFailure = issueFailure
+            }
+        }
         return snapshot.orders.first { $0.id == id }?.status == .paid
     }
+    func refund(_ id: UUID) { commit { try BookingJourney.refund(&$0, id: id, now: Date()) } }
+    func changeOrder(_ id: UUID, session: String, day: String) { commit { try BookingJourney.change(&$0, id: id, sessionID: session, day: day, now: Date()) } }
     func cancel(_ id: UUID) { commit { try BookingEngine.cancel(&$0, id: id) } }
     func removeCoupon(_ id: UUID) { commit { try BookingEngine.removeCoupon(&$0, orderID: id) } }
     func saveReservation(_ value: Reservation) {

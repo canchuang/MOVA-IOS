@@ -2,7 +2,7 @@
 
 从 MOVA React 电影购票原型迁移的独立 iPhone / iPad 应用工程。保留浅灰底、橙红主色、圆角卡片与「电影／影院／我的」三栏信息架构，使用 SwiftUI 原生页面、导航、弹窗和键盘。
 
-版本：0.1.2 (3) · 最低 iOS / iPadOS 17。
+版本：0.2.0 (4) · 最低 iOS / iPadOS 17。
 
 ## 在 iPad 上打开
 
@@ -56,12 +56,12 @@ xcodebuild -project NativeValidation/MOVA.xcodeproj -scheme MOVA \
 
 ```sh
 swiftc -parse-as-library -swift-version 5 \
-  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift \
+  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift Validation/JourneyChecks.swift \
   -o /tmp/mova-checks
 /tmp/mova-checks
 ```
 
-GitHub Actions 自动运行48项核心规则检查、751项响应式／断行检查，以及原生 App 和测试包的模拟器编译，并提供工程 ZIP 与日志。真实 UIKit 字体与界面运行测试可在 Actions 的 Run workflow 中勾选 `run_simulator` 执行。
+GitHub Actions 自动运行核心规则及购票流程检查、751项响应式／断行检查，以及原生 App 和测试包的模拟器编译，并提供工程 ZIP 与日志。真实 UIKit 字体与界面运行测试可在 Actions 的 Run workflow 中勾选 `run_simulator` 执行。
 
 本轮云端模拟器卡在系统数据迁移并超时，未进入运行测试；不能据此声称真实字体和实机布局已验收。请在 iPad 中按 `docs/MIGRATION.md` 的设备验收清单确认。
 
@@ -81,3 +81,12 @@ GitHub Actions 自动运行48项核心规则检查、751项响应式／断行检
 影片、评分、影院、地址、距离与排片沿用原型样例，不是实时上映信息。支付、预约、条码与社区均为本地演示；不会真实扣款、出票、自动抢票、公开发布影评或发送系统推送。原型没有提供预告视频文件，当前仅显示封面与说明。
 
 设计：颜夕和。原型图片来自用户提供的 MOVA 设计资料；本仓库不额外授予第三方电影海报的版权许可。
+
+## 0.2.0 购票效率与订单闭环
+
+- 场次支持人数、单张预算、晚间时段、连座筛选，显示散场时间、服务费口径和本地退改规则。过时场次不能下单。
+- 进入场次预选连座，可手选或换一组；选座页显示位置解释与同日可用替代场次，切换需确认。
+- 支付后先进入出票中；可通过“演示异常流程”测试支付失败、出票失败。出票完成前不提供票码。
+- 退款确认后进入处理中，完成后释放座位和恢复优惠券；开场前1小时支持指定示例影院自助退款与同影院等价场次改签。改签原子执行，失败保留原票。
+- 订单进度写入本地文件，重启后按时间继续；旧版已支付订单可正常读取。
+- 排片、余座、支付、出票、退款与改签均为本地模拟，不连接真实票务平台。实际 iPad 触控和系统字体运行验收仍待完成。

@@ -70,15 +70,18 @@ struct Bill: Codable, Equatable {
 struct TicketOrder: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     let movieID: String
-    let screeningID: String
-    let day: String
-    let seats: [String]
+    var screeningID: String
+    var day: String
+    var seats: [String]
     let unitPriceCents: Int
     var couponID: String?
     var bill: Bill
     var status: OrderStatus = .pending
     let createdAt: Date
     let expiresAt: Date
+    var fulfillment: Fulfillment?
+    var transitionAt: Date?
+    var simulateIssueFailure: Bool?
     var paidAt: Date?
     var payment: PaymentMethod = .wechat
     var shortID: String { String(id.uuidString.prefix(8)).uppercased() }
@@ -120,7 +123,7 @@ struct AppSnapshot: Codable, Equatable {
     var likedReviews: Set<UUID> = []
     var preferences = Preferences()
     var draft: BookingDraft?
-    var usedCoupons: Set<String> { Set(orders.filter { $0.status == .paid }.compactMap(\.couponID)) }
+    var usedCoupons: Set<String> { Set(orders.filter { $0.status == .paid && $0.delivery != .refunded }.compactMap(\.couponID)) }
 }
 
 enum DayKey {
