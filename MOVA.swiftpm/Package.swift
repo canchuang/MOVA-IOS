@@ -8,7 +8,7 @@ let package = Package(
     products: [.iOSApplication(
         name: "MOVA", targets: ["AppModule"],
         bundleIdentifier: "design.xihe.mova",
-        displayVersion: "0.3.0", bundleVersion: "6",
+        displayVersion: "0.4.0", bundleVersion: "7",
         appIcon: .asset("AppIcon"), accentColor: .presetColor(.orange),
         supportedDeviceFamilies: [.pad, .phone],
         supportedInterfaceOrientations: [.portrait, .landscapeLeft, .landscapeRight,

@@ -168,7 +168,7 @@ struct AboutView: View {
                 ChineseText("发现、选择、入场。让每一次观影，少一点犹豫，多一点期待。", style: .subheadline, color: .secondaryLabel)
             }.surface()
             VStack(alignment: .leading, spacing: 14) {
-                Heading(title: "原生交互演示 · 0.3.0")
+                Heading(title: "原生交互演示 · 0.4.0")
                 ChineseText("由 React 原型迁移至 SwiftUI。影片、评分、影院和排片为原型示例数据；模拟支付、预约与票码均不产生真实交易。", style: .footnote, color: .secondaryLabel)
                 ChineseText("订单、收藏与偏好保存在当前设备，不跨设备同步。原生应用不会自动导入浏览器中的订单。", style: .footnote, color: .secondaryLabel)
                 Text("Design by 颜夕和").font(.caption)

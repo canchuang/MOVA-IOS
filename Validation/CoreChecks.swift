@@ -83,6 +83,7 @@ import Foundation
         expect((try? Data(contentsOf: file.url)) == bad, "Corrupt file retained")
         checks += try JourneyChecks.run()
         checks += try DiscoveryChecks.run()
+        checks += try PlannerChecks.run()
         print("PASS: \(checks) Swift core checks")
     }
     static func tryLoad(_ file: SnapshotFile) -> AppSnapshot { (try? file.load()) ?? AppSnapshot() }

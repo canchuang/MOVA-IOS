@@ -25,7 +25,7 @@ jobs:
         run: |
           xcrun swiftc -parse-as-library -swift-version 5 \
             MOVA.swiftpm/Sources/AppModule/Core/*.swift \
-            Validation/CoreChecks.swift Validation/JourneyChecks.swift Validation/DiscoveryChecks.swift -o "$RUNNER_TEMP/mova-checks"
+            Validation/CoreChecks.swift Validation/JourneyChecks.swift Validation/DiscoveryChecks.swift Validation/PlannerChecks.swift -o "$RUNNER_TEMP/mova-checks"
           "$RUNNER_TEMP/mova-checks"
       - name: Validate responsive line breaking
         run: |

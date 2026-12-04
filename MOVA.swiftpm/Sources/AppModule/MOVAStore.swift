@@ -41,6 +41,11 @@ import SwiftUI
         guard !BookingJourney.available(Catalog.screening(screening), movie: movie, day: day, count: 1, state: state, now: Date()).isEmpty else { throw JourneyError.notAvailable }
         state.draft = BookingDraft(movieID: movie, screeningID: screening, day: day, couponID: nil)
     } }
+    func selectChoice(_ choice: SessionChoice) -> Bool {
+        var selected: BookingDraft?
+        commit { state in selected = try ScreeningPlanner.select(choice, state: &state, now: Date()) }
+        return selected != nil && snapshot.draft == selected
+    }
     func setSeats(_ seats: [String]) {
         commit { state in
             guard var draft = state.draft else { throw BookingError.invalidSeats }

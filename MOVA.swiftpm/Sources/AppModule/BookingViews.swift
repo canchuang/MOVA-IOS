@@ -16,6 +16,7 @@ struct SeatsView: View {
         let occupied = BookingEngine.occupied(store.snapshot, draft: draft, now: Date())
         let groups = BookingJourney.groups(count: count, occupied: occupied)
         guard !groups.isEmpty else { store.message = "没有符合条件的连座，可查看下方替代场次。"; return }
+        if rotate && groups.count == 1 { store.message = "当前只剩这一组可用连座，可更换场次。"; return }
         let index = rotate ? ((groups.firstIndex(of: draft.seats) ?? -1) + 1) % groups.count : 0
         store.setSeats(groups[index]); zoomed = true
     }

@@ -84,6 +84,16 @@ struct SessionsView: View {
     @State private var budget = 100
     @State private var period = "全天"
     @State private var connectedOnly = false
+    @State private var guided = true
+    @State private var pendingChoice: SessionChoice?
+    private var intent: BookingIntent { BookingIntent(movieID: movieID, day: day, count: count, budgetCents: budget * 100, earliestHour: period == "全天" ? 0 : 18, format: format, cinemaID: cinemaID) }
+    private func choose(_ choice: SessionChoice) {
+        if let old = store.snapshot.draft, old != choice.draft { pendingChoice = choice }
+        else { openChoice(choice) }
+    }
+    private func openChoice(_ choice: SessionChoice) {
+        if store.selectChoice(choice) { router.push(.seats) }
+    }
     private func groups(_ session: Screening) -> [[String]] { BookingJourney.available(session, movie: movieID, day: day, count: count, state: store.snapshot, now: Date()) }
     private var screenings: [Screening] {
         Catalog.screenings.filter { (cinemaID == nil || $0.cinemaID == cinemaID) && (format == "全部" || $0.format == format) && $0.priceCents <= budget * 100 &&
@@ -96,6 +106,7 @@ struct SessionsView: View {
     }
     var body: some View {
         Page {
+            Picker("选择方式", selection: $guided) { Text("帮我选").tag(true); Text("全部场次").tag(false) }.pickerStyle(.segmented)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack { ForEach(DayKey.upcoming(), id: \.self) { value in
                     Button { day = value } label: { Text(DayKey.label(value)).font(.caption).padding(12).background(day == value ? Palette.accent.opacity(0.12) : .white, in: Capsule()).foregroundStyle(day == value ? Palette.accent : .primary) }.buttonStyle(.plain)
@@ -110,9 +121,14 @@ struct SessionsView: View {
                 Stepper("观影人数：\(count)人", value: $count, in: 1...4)
                 Stepper("每张预算：\(Money.text(budget * 100))以内", value: $budget, in: 30...150, step: 10)
                 Picker("时段", selection: $period) { Text("全天").tag("全天"); Text("18点以后").tag("18点以后") }.pickerStyle(.segmented)
-                Toggle("只看有\(count)人连座的场次", isOn: $connectedOnly)
+                if !guided { Toggle("只看有\(count)人连座的场次", isOn: $connectedOnly) }
+                else { Text("按\(count)人连座生成方案").font(.caption).foregroundStyle(Palette.muted) }
                 InfoNotice(text: "预算按优惠前单张票价筛选，服务费为0。进入后预选推荐连座，可调整；余座依据本地订单计算。")
             }.font(.subheadline).surface()
+            if guided {
+                GuidedSessionChoices(intent: intent, choose: choose) { guided = false; connectedOnly = false }
+                if day == DayKey.string(Date()) { Button("试试明天的场次") { day = DayKey.upcoming()[1] } }
+            } else {
             HStack { Text("共\(screenings.count)场").font(.caption).foregroundStyle(Palette.muted); Spacer(); Button(grouped ? "按时间" : "按影院") { grouped.toggle() }.font(.subheadline) }
             if screenings.isEmpty { EmptyMessage(title: "暂无符合条件的场次", detail: "试试放宽预算、关闭连座筛选或切换日期。"); Button("重置筛选") { format = "全部"; period = "全天"; budget = 100; connectedOnly = false } }
             if grouped {
@@ -123,7 +139,11 @@ struct SessionsView: View {
                     }.surface()
                 }
             } else { ForEach(screenings) { screening in row(screening).surface() } }
+            }
             InfoNotice(text: "示例排片用于体验流程，不代表影院真实售票情况。")
+        }
+        .confirmationDialog("替换尚未完成的选座？新方案为 " + (pendingChoice.map { $0.screening.cinema.name + " · " + DayKey.label($0.intent.day) + " · " + $0.screening.time } ?? ""), isPresented: Binding(get: { pendingChoice != nil }, set: { if !$0 { pendingChoice = nil } }), titleVisibility: .visible, presenting: pendingChoice) { choice in
+            Button("确认替换并选座") { openChoice(choice); pendingChoice = nil }
         }
     }
     private func row(_ session: Screening) -> some View {

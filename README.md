@@ -2,7 +2,7 @@
 
 从 MOVA React 电影购票原型迁移的独立 iPhone / iPad 应用工程。保留浅灰底、橙红主色、圆角卡片与「电影／影院／我的」三栏信息架构，使用 SwiftUI 原生页面、导航、弹窗和键盘。
 
-版本：0.3.0 (6) · 最低 iOS / iPadOS 17。
+版本：0.4.0 (7) · 最低 iOS / iPadOS 17。
 
 ## 在 iPad 上打开
 
@@ -56,7 +56,7 @@ xcodebuild -project NativeValidation/MOVA.xcodeproj -scheme MOVA \
 
 ```sh
 swiftc -parse-as-library -swift-version 5 \
-  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift Validation/JourneyChecks.swift Validation/DiscoveryChecks.swift \
+  MOVA.swiftpm/Sources/AppModule/Core/*.swift Validation/CoreChecks.swift Validation/JourneyChecks.swift Validation/DiscoveryChecks.swift Validation/PlannerChecks.swift \
   -o /tmp/mova-checks
 /tmp/mova-checks
 ```
@@ -105,3 +105,11 @@ GitHub Actions 自动运行核心规则及购票流程检查、751项响应式�
 - 影评支持剧透标记与默认折叠，旧影评继续兼容读取。
 - 已出票票券和订单详情可复制示例取票码，复制／分享影院地址，确认后打开地图搜索。影院仍是杭州原型样例，未核实真实位置。
 - 出票中、未支付或已退款订单不显示有效票码；首页仅展示未开场的已出票订单。复制、地图跳转及触控效果仍需在 iPad 实测。
+
+## 0.4.0 场次与连座一起推荐
+
+- 影院页新增“帮我选／全部场次”。按当前日期、人数、单张预算、时段、制式及指定影院，生成更省钱、更近、好座优先的1至3个方案。
+- 同一场次获选多个方向时合并优点；卡片展示单张原价、服务费0、散场时间、示例距离、预选连座和排序依据。座位优先依据中后排与靠中间的规则，不是影厅实测。
+- 点击方案时重新核验场次时间、原价和座位可用性；覆盖已有草稿前需确认，失效方案不改原草稿。选择只保存选座草稿，不下单、不扣款、不锁座；提交订单时仍会再次核验。
+- 没有方案时可切换日期或查看全部场次手动选座；不会自动放宽预算。只剩一组连座时，“换一组”给出明确反馈。
+- 数据与交易仍为本地演示；真实点击与布局效果待 iPad 验收。
